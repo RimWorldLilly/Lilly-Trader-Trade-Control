@@ -22,6 +22,11 @@ namespace Lilly.TraderTradeControl
                 return TraderGroup.Other;
 
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            // Pawn.TraderName can dereference incomplete faction/trader data in some
+            // third-party or stale pawn traders. Pawn traders are visitors, not our
+            // mod-owned orbital trader, so classify them without reading TraderName.
+            if (trader is Pawn) return TraderGroup.Visitor;
+
             if (trader.TraderKind?.defName == LillyTraderCaller.TraderKindDefName ||
                 (settings != null && settings.IsOwnTrader(trader)))
                 return TraderGroup.Own;
@@ -29,7 +34,6 @@ namespace Lilly.TraderTradeControl
             if (trader is TradeShip) return TraderGroup.Orbital;
             if (trader is Caravan) return TraderGroup.Caravan;
             if (trader is Settlement) return TraderGroup.Settlement;
-            if (trader is Pawn) return TraderGroup.Visitor;
             return TraderGroup.Other;
         }
     }
