@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Lilly.Framework.Core;
+using Lilly.Framework.UI;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -19,33 +21,57 @@ namespace Lilly.TraderTradeControl
     public sealed class TradeItemsWindow : Window
     {
         private const float RowHeight = 28f;
+
         private readonly TraderTradeControlSettings settings;
         private readonly List<ThingDef> allDefs;
         private readonly List<ThingDef> filteredDefs = new List<ThingDef>();
+        private readonly List<ThingDef> visibleDefs = new List<ThingDef>();
+        private readonly List<ModCategoryTreeNode> categoryNodes;
+        private readonly Dictionary<string, ThingCategoryDef> categoryByKey;
+        private readonly List<ModCategoryTreeItem<ThingDef>> pickerItems =
+            new List<ModCategoryTreeItem<ThingDef>>();
+        private readonly Dictionary<string, ModCategoryTreeItem<ThingDef>> pickerItemsByKey =
+            new Dictionary<string, ModCategoryTreeItem<ThingDef>>(StringComparer.Ordinal);
+        private readonly HashSet<string> pickerSelectedKeys =
+            new HashSet<string>(StringComparer.Ordinal);
+        private readonly ModCategoryTreeState pickerState = new ModCategoryTreeState();
 
-        private Vector2 scrollPosition;
-        private string searchText = string.Empty;
         private TradeItemViewFilter viewFilter = TradeItemViewFilter.All;
-        private string previousSearch = string.Empty;
-        private TradeItemViewFilter previousFilter = TradeItemViewFilter.All;
         private bool filterDirty = true;
+        private bool visibleCacheDirty = true;
+        private string cachedVisibleSearch;
+        private string cachedVisibleMod;
+        private string cachedVisibleCategory;
+        private TradeItemViewFilter cachedVisibleFilter;
 
         public TradeItemsWindow(TraderTradeControlSettings settings)
         {
-            this.settings = settings;
+            this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
+
             allDefs = DefDatabase<ThingDef>.AllDefsListForReading
                 .Where(def => def != null)
-                .OrderBy(def => def.modContentPack?.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(DefSelectionUtility.GetModGroupLabel, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(DefSelectionUtility.GetModGroupKey, StringComparer.Ordinal)
                 .ThenBy(def => def.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
+                .ThenBy(def => def.defName ?? string.Empty, StringComparer.Ordinal)
                 .ToList();
+
+            categoryNodes = ModCategoryTreeFactory.FromThingCategories(
+                DefDatabase<ThingCategoryDef>.AllDefsListForReading);
+            categoryByKey = DefDatabase<ThingCategoryDef>.AllDefsListForReading
+                .Where(category => category != null)
+                .GroupBy(DefIdentity.GetKey, StringComparer.Ordinal)
+                .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
 
             doCloseX = true;
             closeOnClickedOutside = false;
             absorbInputAroundWindow = true;
             forcePause = false;
+
+            RefreshFilteredDefs();
         }
 
-        public override Vector2 InitialSize => new Vector2(1000f, 720f);
+        public override Vector2 InitialSize => new Vector2(1180f, 760f);
 
         public override void DoWindowContents(Rect inRect)
         {
@@ -53,16 +79,13 @@ namespace Lilly.TraderTradeControl
             Widgets.Label(new Rect(inRect.x, y, inRect.width, 26f), "거래 품목 관리");
             y += 30f;
 
-            Widgets.Label(new Rect(inRect.x, y, 54f, 26f), "검색 : ");
-            Rect searchRect = new Rect(inRect.x + 58f, y, 300f, 26f);
-            string updatedSearch = Widgets.TextField(searchRect, searchText);
-            if (updatedSearch != searchText)
-            {
-                searchText = updatedSearch;
-                filterDirty = true;
-            }
+            ModCategoryTreeDrawer.DrawSearchOnly(
+                new Rect(inRect.x, y, ModCategoryTreeDrawer.SearchOnlyPreferredWidth, 26f),
+                pickerState);
 
-            Rect filterRect = new Rect(searchRect.xMax + 10f, y, 220f, 26f);
+            Rect filterRect = new Rect(
+                inRect.x + ModCategoryTreeDrawer.SearchOnlyPreferredWidth + 10f,
+                y, 220f, 26f);
             if (Widgets.ButtonText(filterRect, "보기: " + FilterLabel(viewFilter)))
             {
                 viewFilter = (TradeItemViewFilter)(((int)viewFilter + 1) %
@@ -70,115 +93,92 @@ namespace Lilly.TraderTradeControl
                 filterDirty = true;
             }
 
-            if (filterDirty || previousSearch != searchText || previousFilter != viewFilter)
+            if (filterDirty)
                 RefreshFilteredDefs();
 
-            Rect countRect = new Rect(filterRect.xMax + 12f, y, 180f, 26f);
-            Widgets.Label(countRect, "표시: " + filteredDefs.Count + " / " + allDefs.Count);
+            EnsureVisibleDefs();
+            Rect countRect = new Rect(filterRect.xMax + 12f, y, 250f, 26f);
+            Widgets.Label(countRect, "표시: " + visibleDefs.Count + " / " + allDefs.Count);
             y += 32f;
 
+            List<ThingDef> bulkTargets = new List<ThingDef>(visibleDefs);
             float gap = 6f;
             float buttonWidth = (inRect.width - gap * 3f) / 4f;
-            bool changed = false;
+            bool bulkChanged = false;
 
-            if (Widgets.ButtonText(new Rect(inRect.x, y, buttonWidth, 28f), "표시 항목 판매 허용"))
+            if (Widgets.ButtonText(new Rect(inRect.x, y, buttonWidth, 28f),
+                    "표시 항목 판매 허용"))
             {
-                settings.SetTraderSellAllowedForAll(filteredDefs, true);
-                changed = true;
-                filterDirty = true;
+                settings.SetTraderSellAllowedForAll(bulkTargets, true);
+                bulkChanged = true;
             }
-            if (Widgets.ButtonText(new Rect(inRect.x + buttonWidth + gap, y, buttonWidth, 28f), "표시 항목 판매 해제"))
+            if (Widgets.ButtonText(new Rect(inRect.x + buttonWidth + gap, y, buttonWidth, 28f),
+                    "표시 항목 판매 해제"))
             {
-                settings.SetTraderSellAllowedForAll(filteredDefs, false);
-                changed = true;
-                filterDirty = true;
+                settings.SetTraderSellAllowedForAll(bulkTargets, false);
+                bulkChanged = true;
             }
 
             bool buyDisabled = settings.allowAllItemsPurchasable;
-            if (Widgets.ButtonText(new Rect(inRect.x + (buttonWidth + gap) * 2f, y, buttonWidth, 28f),
-                    "표시 항목 구매 허용") && !buyDisabled)
+            Rect buyAllowRect = new Rect(
+                inRect.x + (buttonWidth + gap) * 2f, y, buttonWidth, 28f);
+            Rect buyDenyRect = new Rect(
+                inRect.x + (buttonWidth + gap) * 3f, y, buttonWidth, 28f);
+            if (Widgets.ButtonText(buyAllowRect, "표시 항목 구매 허용") && !buyDisabled)
             {
-                settings.SetTraderBuyAllowedForAll(filteredDefs, true);
-                changed = true;
-                filterDirty = true;
+                settings.SetTraderBuyAllowedForAll(bulkTargets, true);
+                bulkChanged = true;
             }
-            if (Widgets.ButtonText(new Rect(inRect.x + (buttonWidth + gap) * 3f, y, buttonWidth, 28f),
-                    "표시 항목 구매 해제") && !buyDisabled)
+            if (Widgets.ButtonText(buyDenyRect, "표시 항목 구매 해제") && !buyDisabled)
             {
-                settings.SetTraderBuyAllowedForAll(filteredDefs, false);
-                changed = true;
-                filterDirty = true;
+                settings.SetTraderBuyAllowedForAll(bulkTargets, false);
+                bulkChanged = true;
             }
 
             if (buyDisabled)
-                TooltipHandler.TipRegion(new Rect(inRect.x + (buttonWidth + gap) * 2f, y,
-                    buttonWidth * 2f + gap, 28f), "모든 품목 구매 가능이 켜져 있어 개별 구매 선택은 적용되지 않습니다.");
-
-            y += 34f;
-
-            Rect headerRect = new Rect(inRect.x, y, inRect.width, 26f);
-            Widgets.DrawMenuSection(headerRect);
-            float defWidth = headerRect.width * 0.40f;
-            float modWidth = headerRect.width * 0.34f;
-            float sellWidth = headerRect.width * 0.13f;
-
-            Widgets.Label(new Rect(headerRect.x + 8f, headerRect.y, defWidth - 8f, 26f), "품목");
-            Widgets.Label(new Rect(headerRect.x + defWidth, headerRect.y, modWidth, 26f), "출처 모드");
-            Widgets.Label(new Rect(headerRect.x + defWidth + modWidth, headerRect.y, sellWidth, 26f), "상인 판매");
-            Widgets.Label(new Rect(headerRect.x + defWidth + modWidth + sellWidth, headerRect.y,
-                headerRect.width - defWidth - modWidth - sellWidth, 26f), "상인 구매");
-            y += 28f;
-
-            Rect outRect = new Rect(inRect.x, y, inRect.width, inRect.height - y);
-            Rect viewRect = new Rect(0f, 0f, outRect.width - 18f, filteredDefs.Count * RowHeight);
-            Widgets.BeginScrollView(outRect, ref scrollPosition, viewRect);
-
-            int first = System.Math.Max(0, (int)(scrollPosition.y / RowHeight) - 1);
-            int last = System.Math.Min(filteredDefs.Count,
-                (int)((scrollPosition.y + outRect.height) / RowHeight) + 2);
-
-            for (int i = first; i < last; i++)
             {
-                ThingDef def = filteredDefs[i];
-                Rect rowRect = new Rect(0f, i * RowHeight, viewRect.width, RowHeight);
-                if (Mouse.IsOver(rowRect))
-                    Widgets.DrawHighlight(rowRect);
-
-                float x = rowRect.x;
-                Widgets.Label(new Rect(x + 8f, rowRect.y, defWidth - 8f, RowHeight), def.LabelCap);
-                Widgets.Label(new Rect(x + defWidth, rowRect.y, modWidth, RowHeight),
-                    def.modContentPack?.Name ?? "Unknown");
-
-                bool sellAllowed = settings.IsTraderSellAllowed(def);
-                bool oldSell = sellAllowed;
-                float sellX = x + defWidth + modWidth + (sellWidth - 24f) / 2f;
-                Widgets.Checkbox(new Vector2(sellX, rowRect.y + 2f), ref sellAllowed, 24f);
-                if (sellAllowed != oldSell)
-                {
-                    settings.SetTraderSellAllowed(def, sellAllowed);
-                    changed = true;
-                    filterDirty = true;
-                }
-
-                bool buyAllowed = settings.IsTraderBuyAllowed(def);
-                bool oldBuy = buyAllowed;
-                float buyX = x + defWidth + modWidth + sellWidth +
-                             (rowRect.width - defWidth - modWidth - sellWidth - 24f) / 2f;
-                Widgets.Checkbox(new Vector2(buyX, rowRect.y + 2f), ref buyAllowed, 24f, buyDisabled);
-                if (buyAllowed != oldBuy && !buyDisabled)
-                {
-                    settings.SetTraderBuyAllowed(def, buyAllowed);
-                    changed = true;
-                    filterDirty = true;
-                }
-
-                if (i < last - 1)
-                    Widgets.DrawLineHorizontal(rowRect.x, rowRect.yMax, rowRect.width);
+                TooltipHandler.TipRegion(
+                    new Rect(buyAllowRect.x, y, buyAllowRect.width + gap + buyDenyRect.width, 28f),
+                    "모든 품목 구매 가능이 켜져 있어 개별 구매 선택은 적용되지 않습니다.");
             }
 
-            Widgets.EndScrollView();
+            if (bulkChanged)
+            {
+                TraderTradeControlMod.Instance?.WriteSettings();
+                RefreshFilteredDefs();
+            }
 
-            if (changed)
+            y += 34f;
+            Rect treeRect = new Rect(inRect.x, y, inRect.width, Mathf.Max(0f, inRect.height - y));
+            bool rowChanged = false;
+
+            ModCategoryTreeDrawer.Draw(
+                treeRect,
+                pickerItems,
+                categoryNodes,
+                pickerSelectedKeys,
+                pickerState,
+                isItemSelected: item => pickerSelectedKeys.Contains(item.Key),
+                setItemSelected: (item, selected) =>
+                {
+                    if (selected) pickerSelectedKeys.Add(item.Key);
+                    else pickerSelectedKeys.Remove(item.Key);
+                },
+                drawItem: (rowRect, item, active, setActive) =>
+                {
+                    if (DrawItemRow(rowRect, item.Value, buyDisabled))
+                        rowChanged = true;
+                },
+                itemRowHeight: RowHeight,
+                drawItemHeader: DrawItemHeader,
+                showModColumn: true,
+                showBulkActions: false,
+                showMissingItems: false,
+                modColumnTitle: "출처 모드",
+                categoryColumnTitle: "카테고리",
+                showStatusFilterButtons: false);
+
+            if (rowChanged)
             {
                 TraderTradeControlMod.Instance?.WriteSettings();
                 RefreshFilteredDefs();
@@ -190,21 +190,9 @@ namespace Lilly.TraderTradeControl
             filteredDefs.Clear();
             foreach (ThingDef def in allDefs)
             {
-                if (!string.IsNullOrWhiteSpace(searchText))
-                {
-                    string search = searchText.Trim();
-                    string label = def.LabelCap.ToString();
-                    string defName = def.defName ?? string.Empty;
-                    string modName = def.modContentPack?.Name ?? string.Empty;
-
-                    if (label.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0 &&
-                        defName.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0 &&
-                        modName.IndexOf(search, StringComparison.OrdinalIgnoreCase) < 0)
-                        continue;
-                }
-
                 bool sell = settings.IsTraderSellAllowed(def);
                 bool buy = settings.IsTraderBuyAllowed(def);
+
                 switch (viewFilter)
                 {
                     case TradeItemViewFilter.SellAllowed:
@@ -220,12 +208,197 @@ namespace Lilly.TraderTradeControl
                         if (buy) continue;
                         break;
                 }
+
                 filteredDefs.Add(def);
             }
 
-            previousSearch = searchText;
-            previousFilter = viewFilter;
+            pickerItems.Clear();
+            pickerItemsByKey.Clear();
+            pickerSelectedKeys.Clear();
+
+            foreach (ThingDef def in filteredDefs)
+            {
+                string key = DefIdentity.GetKey(def);
+                List<string> categoryKeys = ModCategoryTreeFactory.GetThingCategoryKeys(
+                    def.thingCategories);
+                List<string> searchValues = GetCategorySearchValues(def);
+
+                var item = new ModCategoryTreeItem<ThingDef>(
+                    key,
+                    def.LabelCap.ToString(),
+                    DefSelectionUtility.GetModGroupKey(def),
+                    DefSelectionUtility.GetModGroupLabel(def),
+                    def,
+                    categoryKeys,
+                    searchValues);
+
+                pickerItems.Add(item);
+                pickerItemsByKey[key] = item;
+
+                // The framework's navigation counts represent items with at least one
+                // enabled trade direction. The two actual permissions remain independent.
+                if (settings.IsTraderSellAllowed(def) || settings.IsTraderBuyAllowed(def))
+                    pickerSelectedKeys.Add(key);
+            }
+
+            pickerState.InvalidateDataCache();
             filterDirty = false;
+            visibleCacheDirty = true;
+        }
+
+        private void EnsureVisibleDefs()
+        {
+            string search = (pickerState.SearchText ?? string.Empty).Trim();
+            string modKey = pickerState.SelectedModKey ?? ModCategoryTreeState.AllModsKey;
+            string categoryKey = pickerState.SelectedCategoryKey
+                ?? ModCategoryTreeState.AllCategoriesKey;
+
+            if (!visibleCacheDirty
+                && cachedVisibleFilter == viewFilter
+                && string.Equals(cachedVisibleSearch, search, StringComparison.Ordinal)
+                && string.Equals(cachedVisibleMod, modKey, StringComparison.Ordinal)
+                && string.Equals(cachedVisibleCategory, categoryKey, StringComparison.Ordinal))
+                return;
+
+            visibleDefs.Clear();
+            ThingCategoryDef selectedCategory = null;
+            bool invalidCategory = false;
+
+            if (categoryKey != ModCategoryTreeState.AllCategoriesKey
+                && categoryKey != ModCategoryTreeState.UncategorizedKey
+                && categoryKey != ModCategoryTreeState.MissingKey)
+            {
+                invalidCategory = !categoryByKey.TryGetValue(categoryKey, out selectedCategory);
+            }
+
+            if (!invalidCategory && categoryKey != ModCategoryTreeState.MissingKey)
+            {
+                foreach (ThingDef def in filteredDefs)
+                {
+                    if (modKey != ModCategoryTreeState.AllModsKey
+                        && !string.Equals(DefSelectionUtility.GetModGroupKey(def), modKey,
+                            StringComparison.Ordinal))
+                        continue;
+
+                    if (categoryKey == ModCategoryTreeState.UncategorizedKey)
+                    {
+                        if (pickerItemsByKey.TryGetValue(DefIdentity.GetKey(def), out var item)
+                            && item.CategoryKeys.Count > 0)
+                            continue;
+                    }
+                    else if (selectedCategory != null
+                        && !ThingCategoryHierarchyUtility.ThingDefHasCategory(def, selectedCategory))
+                    {
+                        continue;
+                    }
+
+                    if (search.Length > 0)
+                    {
+                        if (!pickerItemsByKey.TryGetValue(DefIdentity.GetKey(def), out var item)
+                            || !MatchesSearch(item, search))
+                            continue;
+                    }
+
+                    visibleDefs.Add(def);
+                }
+            }
+
+            cachedVisibleFilter = viewFilter;
+            cachedVisibleSearch = search;
+            cachedVisibleMod = modKey;
+            cachedVisibleCategory = categoryKey;
+            visibleCacheDirty = false;
+        }
+
+        private static bool MatchesSearch(ModCategoryTreeItem<ThingDef> item, string search)
+        {
+            return Contains(item.Key, search)
+                || Contains(item.Label, search)
+                || Contains(item.ModKey, search)
+                || Contains(item.ModLabel, search)
+                || item.SearchValues.Any(value => Contains(value, search));
+        }
+
+        private static List<string> GetCategorySearchValues(ThingDef def)
+        {
+            var values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (def?.thingCategories == null)
+                return values.ToList();
+
+            foreach (ThingCategoryDef category in def.thingCategories)
+            {
+                var visited = new HashSet<ThingCategoryDef>();
+                ThingCategoryDef current = category;
+                while (current != null && current != ThingCategoryDefOf.Root
+                    && visited.Add(current))
+                {
+                    values.Add(DefIdentity.GetKey(current));
+                    values.Add(current.defName);
+                    values.Add(current.LabelCap.ToString());
+                    current = current.parent;
+                }
+
+                values.Add(ThingCategoryHierarchyUtility.GetPath(category));
+            }
+
+            return values.Where(value => !string.IsNullOrWhiteSpace(value)).ToList();
+        }
+
+        private static bool Contains(string value, string search)
+        {
+            return !string.IsNullOrEmpty(value)
+                && value.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static void DrawItemHeader(Rect rect)
+        {
+            Widgets.DrawMenuSection(rect);
+            float nameWidth = rect.width * 0.58f;
+            float sellWidth = rect.width * 0.21f;
+
+            Widgets.Label(new Rect(rect.x + 8f, rect.y, nameWidth - 8f, rect.height), "품목");
+            Widgets.Label(new Rect(rect.x + nameWidth, rect.y, sellWidth, rect.height), "상인 판매");
+            Widgets.Label(new Rect(rect.x + nameWidth + sellWidth, rect.y,
+                rect.width - nameWidth - sellWidth, rect.height), "상인 구매");
+        }
+
+        private bool DrawItemRow(Rect rect, ThingDef def, bool buyDisabled)
+        {
+            bool changed = false;
+            if (Mouse.IsOver(rect))
+                Widgets.DrawHighlight(rect);
+
+            float nameWidth = rect.width * 0.58f;
+            float sellWidth = rect.width * 0.21f;
+            Rect nameRect = new Rect(rect.x + 8f, rect.y + 2f,
+                Mathf.Max(0f, nameWidth - 12f), rect.height - 4f);
+            Widgets.Label(nameRect, Text.ClampTextWithEllipsis(nameRect, def.LabelCap.ToString()));
+
+            bool sellAllowed = settings.IsTraderSellAllowed(def);
+            bool oldSell = sellAllowed;
+            float sellX = rect.x + nameWidth + (sellWidth - 24f) / 2f;
+            Widgets.Checkbox(new Vector2(sellX, rect.y + (rect.height - 24f) / 2f),
+                ref sellAllowed, 24f);
+            if (sellAllowed != oldSell)
+            {
+                settings.SetTraderSellAllowed(def, sellAllowed);
+                changed = true;
+            }
+
+            bool buyAllowed = settings.IsTraderBuyAllowed(def);
+            bool oldBuy = buyAllowed;
+            float buyWidth = rect.width - nameWidth - sellWidth;
+            float buyX = rect.x + nameWidth + sellWidth + (buyWidth - 24f) / 2f;
+            Widgets.Checkbox(new Vector2(buyX, rect.y + (rect.height - 24f) / 2f),
+                ref buyAllowed, 24f, buyDisabled);
+            if (buyAllowed != oldBuy && !buyDisabled)
+            {
+                settings.SetTraderBuyAllowed(def, buyAllowed);
+                changed = true;
+            }
+
+            Widgets.DrawLineHorizontal(rect.x, rect.yMax, rect.width);
+            return changed;
         }
 
         private static string FilterLabel(TradeItemViewFilter filter)

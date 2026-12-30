@@ -6,6 +6,7 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 
 - Independently enable or disable rule application for visitor, caravan, orbital, settlement, and other traders.
 - Edit **Trader Sells** and **Trader Buys** in separate columns of one item-management window.
+- Browse items using the **source-mod list and hierarchical category tree** on the left, provided by Lilly Framework. Selecting a parent category includes items in its descendants.
 - **Trader can buy all items** bypasses the per-item buy selection while preserving the saved individual selections.
 - Configure a numeric per-ThingDef generation limit for non-stackable items. The default is 5.
 - Avoid price-based count calculations when market value is zero or negative.
@@ -16,11 +17,11 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 1. Open Options > Mod Settings > Lilly Trader Trade Control.
 2. Select the trader groups to which the settings should apply.
 3. Enter the maximum number of generated non-stackable items. A value of 0 disables non-stackable stock generation.
-4. Open **Manage Trade Items** and edit the two trade permissions for each ThingDef.
-5. Use the view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
-6. Apply bulk allow/deny operations to the currently filtered search results.
+4. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
+5. Use search and the view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
+6. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
 
-Settings are persisted through ModSettings. Searching and changing the view filter do not reset item selections.
+Settings are persisted through ModSettings. Searching, changing the selected mod or category, and changing the view filter do not reset item selections. Category foldouts are transient navigation state for the current window.
 
 ## Trade directions
 
@@ -51,7 +52,7 @@ The current implementation excludes unclassified ITrader implementations from pa
 ## Compatibility and limitations
 
 - Target: RimWorld 1.7
-- Required dependency: Harmony 3.0
+- Required dependencies: Harmony 3.0 and Lilly Framework
 - GTG Trader Core is an architectural reference only. It is not a required dependency and no GTG DLL/source is bundled.
 - Third-party ITrader implementations may be classified as Other.
 - The Windows/.NET SDK 10 GitHub Actions Release build succeeded. Game loading and in-game trade behavior have not yet been tested. See plan.md for verification status.

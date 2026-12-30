@@ -1,3 +1,8 @@
+v1.1.7
+- [UI] 품목 관리창 왼쪽에 Lilly Framework 기반 출처 모드 및 계층형 카테고리 탐색을 추가하고, 판매/구매 체크 열을 기존처럼 한 품목 행에 유지.
+- [탐색] 검색·모드·카테고리·거래 상태 필터를 현재 표시 항목 일괄 작업 범위에 반영.
+- [의존성/빌드] Lilly Framework를 필수 의존성 및 컴파일 참조로 추가하고 Windows CI와 Build.bat에 Framework DLL 경로 설정.
+
 v1.1.6
 - [문서] GitHub 기본 README.md 자리표시자를 프로젝트 안내로 교체하고 CI 빌드 검증 결과를 README/plan.md에 반영.
 - [수정] About.xml modVersion의 PATCH를 main 누적 커밋 수 6에 맞춤.

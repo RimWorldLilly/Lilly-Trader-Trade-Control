@@ -32,6 +32,15 @@ jobs:
           sparse-checkout: dll
           persist-credentials: false
 
+      - name: Check out Lilly Framework reference assembly
+        uses: actions/checkout@v6
+        with:
+          repository: RimWorldLilly/Lilly-Framework
+          ref: main
+          path: .build/Lilly-Framework
+          sparse-checkout: Assemblies
+          persist-credentials: false
+
       - name: Set up .NET SDK 10
         uses: actions/setup-dotnet@v6
         with:
@@ -42,7 +51,11 @@ jobs:
         run: |
           $referenceRoot = Join-Path $env:GITHUB_WORKSPACE ".build/RimWorldModBase/dll"
           $harmonyPath = Join-Path $referenceRoot "0Harmony.dll"
-          dotnet build "Source/LillyTraderTradeControl.csproj" --configuration Release --nologo "-p:GameRoot=$referenceRoot" "-p:HarmonyPath=$harmonyPath"
+          $frameworkPath = Join-Path $env:GITHUB_WORKSPACE ".build/Lilly-Framework/Assemblies/Lilly.Framework.dll"
+          if (-not (Test-Path $frameworkPath)) {
+            throw "Lilly.Framework.dll was not found at $frameworkPath"
+          }
+          dotnet build "Source/LillyTraderTradeControl.csproj" --configuration Release --nologo "-p:GameRoot=$referenceRoot" "-p:HarmonyPath=$harmonyPath" "-p:FrameworkPath=$frameworkPath"
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }

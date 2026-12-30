@@ -6,11 +6,13 @@
 - 저장소: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control
 - 기본 브랜치: main. 별도 요청이 없는 한 새 브랜치를 만들지 않고 main에 직접 반영한다.
 - 프로젝트: Source/LillyTraderTradeControl.csproj
+- FrameworkPath 기본값: `$(GameRoot)\Mods\Lilly-Framework\Assemblies\Lilly.Framework.dll`; CI는 Framework 저장소에서 공개 DLL을 checkout해 참조
 - AssemblyName: LillyTraderTradeControl
 - RootNamespace: Lilly.TraderTradeControl
 - PackageId: Lilly.TraderTradeControl
 - Harmony ID: Lilly.TraderTradeControl
-- 필수 의존성: Harmony 3.0 (brrainz.harmony)
+- 프레임워크 UI: `Lilly.Framework.dll`의 `Lilly.Framework.UI.ModCategoryTreeDrawer` 사용
+- 필수 의존성: Harmony 3.0 (brrainz.harmony), Lilly Framework (Lilly.Framework)
 - 라이선스: 자체 작성 코드 GPL-3.0-only. GTG Trader Core는 참고만 했으며 해당 바이너리/코드를 저장소에 포함하지 않는다.
 
 ## 핵심 설계
@@ -29,8 +31,11 @@
 - Options > Mod Settings에는 상인 유형, 기타 상인 제외, 모든 품목 구매 가능, 비스택 숫자 입력과 별도 품목 관리 창 진입만 둔다.
 - 거래 품목 창은 탭을 분리하지 않고 판매/구매 두 체크 열을 한 목록에 둔다.
 - 검색 입력 왼쪽에 반드시 검색 : 라벨을 둔다.
+- 좌측 탐색은 프레임워크 `ModCategoryTreeDrawer`의 모드 / 계층형 카테고리 / 품목 3열 구성을 사용한다.
+- 검색 입력은 프레임워크 `DrawSearchOnly`를 사용하고 한국어 표시 라벨은 `검색 :`이다.
 - 보기 필터: 전체, 판매 선택됨, 판매 선택 안 됨, 구매 선택됨, 구매 선택 안 됨.
-- 일괄 허용/해제는 현재 검색 및 보기 필터 결과에 적용하고 적용 범위를 명시한다.
+- 일괄 허용/해제는 현재 검색·모드·카테고리·보기 필터 결과에 적용하고 적용 범위를 명시한다.
+- 프레임워크 `ModCategoryTreeState`는 창 인스턴스 필드로 유지한다. 선택 데이터는 기존 ModSettings에 남기고 탐색/접기 상태는 창 단위로만 유지한다.
 - 목록 항목은 버튼 스타일이 아니라 일반 행과 체크박스로 표시한다.
 - 대량 목록은 검색 결과를 캐시하고 스크롤 뷰에서 보이는 행만 렌더링한다.
 - 창을 닫았다 다시 열거나 검색/필터를 변경해도 선택 데이터는 ModSettings의 DefName 예외 목록에서 유지한다.
@@ -47,12 +52,13 @@
 | TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |
 | OverflowGuardPatches.cs | trader-side 집계 수량 오버플로우 방어 |
 | TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃 |
-| TradeItemsWindow.cs | 별도 대량 품목 관리 UI |
+| TradeItemsWindow.cs | 별도 대량 품목 관리 UI 및 Framework 모드/카테고리 트리 연결 |
 | MyLog.cs | Verse.Log 기반 로깅 및 Debug 설정 연결 |
 
 ## 검증 주의
 
 - API 시그니처의 조사 근거는 RimWorld 1.7 RimWorldLib의 Assembly-CSharp 소스와 프로젝트 참조 DLL이다. 실제 CI 빌드 및 게임 테스트는 별도로 해야 한다.
+- Framework 공개 API 사용 전 `Skills/category-tree-picker/SKILL.md`와 해당 저장소 공개 소스를 확인한다. `ModCategoryTreeDrawer`는 탐색 UI만 소유하고 품목 선택/ModSettings 저장/거래 동작은 이 모드가 계속 소유한다.
 - 실제 거래창의 ITrader 구현 타입이 예상과 다르면 TraderTypeResolver를 수정하고 각 유형의 테스트를 갱신한다.
 - removeOtherTraders는 현재 미분류 ITrader의 거래 항목을 제외한다. 월드 개체 despawn/delete 기능으로 오해하지 않는다. 사용자가 실제 개체 삭제를 원하면 안전 범위와 대상 생성 경로를 추가로 설계한다.
 - stock generator가 TraderStock 외 경로로 품목을 추가하는 경우 final trade list guard가 적용되는지 확인한다.
