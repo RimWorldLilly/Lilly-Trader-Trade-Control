@@ -1,3 +1,9 @@
+v1.1.39
+- [버전] About.xml modVersion을 main 누적 커밋 수 39에 맞춤.
+
+v1.1.38
+- [빌드] 실제 구매 경로 보정, 전용 상인 재고 생성 회귀 수정 및 생성량 진단 로그의 Windows/.NET SDK 10 Release 빌드 성공. Assemblies DLL 자동 커밋.
+
 v1.1.37
 - [빌드 수정] LillyTraderCaller 진단 재고 목록의 List<T> 사용에 필요한 System.Collections.Generic 참조 추가.
 

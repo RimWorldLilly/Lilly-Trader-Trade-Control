@@ -38,7 +38,7 @@
 ### 제외/별도 결정
 
 - 선택된 판매 품목을 원래 StockGenerator가 생성하지 않는 상인에게 강제로 재고 추가하지 않는다.
-- 구매 필터는 PlayerSellableNow의 신선도, 생체 인증, 소유 진영 등 나머지 안전 조건을 보존한다.
+- 모든 품목 구매 가능은 Tradeable.TraderWillTrade, TradeUtility.EverPlayerSellable 및 TradeUtility.PlayerSellableNow에 적용하며, 비신선 품목과 시체가 착용한 의류는 제외한다.
 - 내 상인은 `ITrader.TraderName`과 `ownTraderName`이 대소문자 무시 완전 일치하는 `Own` 그룹이다. 기본 이름은 Lilly.
 - 기타 상인 제거는 Own 이름 일치 대상을 보존하고, 방문객/캐러밴/궤도/정착지 이외의 미분류 ITrader를 지원되는 엔티티 수명주기에 따라 제거한다. 공통 수명주기가 없는 제3자 래퍼는 유지하되 거래 UI를 차단하지 않고 경고를 남긴다.
 - GTG Trader Core는 구조 참고만 하며 바이너리나 코드 복사, 필수 의존성 추가를 하지 않는다.
@@ -50,7 +50,7 @@
 | REQ-01 | 상인 유형별 적용 토글 | 방문객/캐러밴/궤도/정착지/기타가 서로 독립적으로 켜지고 꺼짐 | [~] |
 | REQ-02 | 상인 판매 품목 선택 | 선택 해제 품목은 trader goods/거래 가능 표시에서 제외 | [~] |
 | REQ-03 | 상인 구매 품목 선택 | 선택한 ThingDef만 플레이어의 판매 후보로 등록 | [~] |
-| REQ-04 | 모든 품목 구매 가능 | 켜면 개별 구매 필터를 무시하고, 선택 데이터는 보존 | [~] |
+| REQ-04 | 모든 품목 구매 가능 | 상인 유형 토글과 개별 구매 필터보다 우선하며 TraderWillTrade/PlayerSellableNow에 반영, 선택 데이터는 보존 | [~] |
 | REQ-05 | 비스택 품목 상한 | stackLimit <= 1인 ThingDef마다 기본 5개 제한, 0은 생성하지 않음 | [~] |
 | REQ-06 | 무가치 품목 수량 | market value <= 0이고 countRange도 없으면 가격 나눗셈 없이 생성량 0 | [~] |
 | REQ-07 | 자산 오버플로우 | trader-side 합산에 음수/범위 초과 결과가 노출되지 않고 int.MaxValue 처리 | [~] |
@@ -76,7 +76,8 @@
 - TradeDeal.AddAllTradeables(): ITrader.ColonyThingsWillingToBuy에서 플레이어측 판매 후보를 추가하고, ITrader.Goods에서 trader측 재고를 추가.
 - TradeDeal.AddToTradeables(Thing, Transactor): Colony/Trader 쪽 Thing을 거래 목록으로 결합.
 - TradeUtility.EverPlayerSellable(ThingDef): 기본 거래 가능성, market value 및 ThingCategory 검사.
-- TradeUtility.PlayerSellableNow(Thing, ITrader): 신선도, 생체 인증, 소유 진영 및 기타 실시간 제한을 추가 검사.
+- Tradeable.TraderWillTrade: 현재 TraderKindDef가 해당 ThingDef를 취급하는지 보여 주는 거래 행별 판정.
+- TradeUtility.PlayerSellableNow(Thing): 실제 플레이어 물품을 거래 후보에 넣는 런타임 판정. 모든 품목 구매 가능은 ThingDef 기본 거래성/시장 가치 검사를 우회하고 비신선/시체 착용 의류 조건을 유지한다.
 - Tradeable.CountHeldBy(Transactor): 여러 Thing.stackCount를 int로 더하는 경로.
 - Tradeable.CountPostDealFor(Transactor): 거래 후 보유 수량을 int로 계산.
 - ThingOwner.TotalStackCount / TotalStackCountOfDef: ThingOwner 안의 stackCount 합산.
@@ -178,9 +179,10 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 
 - [ ] 각 상인 유형을 한 종류씩 활성/비활성해 다른 유형에 영향이 없는지 확인.
 - [ ] 상인 판매와 상인 구매가 반대 방향으로 정확하게 적용되는지 확인.
-- [ ] 모든 품목 구매 가능을 켜고 끈 뒤 개별 선택이 보존되는지 확인.
+- [ ] 모든 품목 구매 가능을 켜면 trader-group 토글과 무관하게 TraderWillTrade 및 PlayerSellableNow가 허용되는지 확인. 비신선 품목/시체 착용 의류는 제외되는지 확인.
+- [ ] 모든 품목 구매 가능을 끈 뒤 상인 유형 토글 및 개별 구매 선택이 다시 적용되는지 확인.
 - [ ] 시장 가치 0, 음수, 유효값과 countRange 유무를 조합해 재고 수량 검사.
-- [ ] 타 모드가 추가하는 비스택 ThingDef가 ThingSetMaker, TradeShip, 정착지 재고 생성/재생성 단계에서 상한을 넘지 않는지 확인. TradeDeal 구성 시 기존 재고를 변경하지 않는지 확인.
+- [ ] 타 모드가 추가하는 비스택 ThingDef가 StockGeneratorUtility 및 ThingSetMaker_TraderStock 단계에서 상한을 넘지 않는지 확인. TradeShip.GenerateThings 완료 후 생성 재고가 유지되는지 확인.
 - [ ] 재고 점검 로그가 ThingDef, 수량, 출처 모드를 정확히 표시하는지 확인.
 - [ ] 재고 상한 적용 버튼이 기존 TradeShip/Settlement 재고를 실제로 줄이는지 확인.
 - [ ] trader-side CountHeldBy/CountPostDealFor/TradeShip count가 overflow 상황에서 음수가 아닌지 확인.
@@ -280,3 +282,10 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 전용 `Lilly_OrbitalTrader` DefName 검사는 TradeShip에 한해 수행해 Settlement의 TraderKind getter를 호출하지 않도록 보호.
 - `OtherTraderRemovalUtility.TryRemove`도 최종 안전 경계에서 trader/entity 양쪽의 Pawn, Caravan, TradeShip, Settlement를 명시적으로 제외한다. 지원 가능 여부 진단에서도 이 유형들을 제거 가능으로 표시하지 않는다.
 - 코드 및 문서 변경은 반영 대상이며, Windows CI 빌드 결과와 실제 게임의 기존 세이브 로드 검증은 별도로 확인해야 한다.
+
+
+## 2026-12-30 실제 구매 경로/재고 회귀 확인
+
+- GTG Trader Core DLL에서 확인한 `Patch_Tradeable_TraderWillTrade`와 `Patch_TradeUtility_PlayerSellable` 패치 경로를 RimWorld 1.7 코드에 독립 구현했다. 첨부 DLL의 Assembly-CSharp 참조는 1.6이므로 DLL/코드를 의존성으로 포함하지 않는다.
+- 전용 Lilly 상인 재고는 생성 직후 추가로 파괴적 상한을 적용하지 않는다. 생성기 유틸리티와 TraderStock ThingSetMaker 단계 제한만 사용한다.
+- 전용 상인 호출 로그에 StockGenerator 수, Goods 개수, Silver 총량과 생성 Def 목록을 남긴다.

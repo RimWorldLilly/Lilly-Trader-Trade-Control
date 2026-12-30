@@ -9,7 +9,7 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 - Adds this mod's dedicated orbital trader, `Lilly_OrbitalTrader`, with summon buttons in Mod Settings and the developer menu. Its minimum and maximum Silver stock are configurable.
 - Edit **Trader Sells** and **Trader Buys** in separate columns of one item-management window.
 - Browse items using the **source-mod list and hierarchical category tree** on the left, provided by Lilly Framework. Selecting a parent category includes items in its descendants.
-- **Trader can buy all items** bypasses the per-item buy selection while preserving the saved individual selections.
+- **Trader can buy all items** overrides trader-group toggles, per-item buy selections, ThingDef tradeability, and market-value restrictions. Stale goods and apparel worn by corpses remain excluded.
 - Configure a numeric per-ThingDef generation limit for non-stackable items. The default is 5.
 - Avoid price-based count calculations when market value is zero or negative.
 - Calculate trader-side aggregates using long; negative or out-of-int-range results are treated as int.MaxValue.
@@ -45,7 +45,7 @@ Trader Buys preserves vanilla market-value, category, freshness, biocoding, fact
 - The non-stackable cap applies per ThingDef in generated trader stock.
 - The default is 5 and the value is editable through an integer field.
 - When there is no explicit count range and market value is not positive, the mod does not derive a quantity from price.
-- The stock-generation utility and final TraderStock output are guarded, with additional checks after TradeShip/settlement generation. Opening a trade window does not mutate existing stock. Minified items are counted by their inner ThingDef.
+- The stock-generation utility and final TraderStock ThingSetMaker output are guarded. The mod does not remove stock again after TradeShip.GenerateThings completes, and opening a trade window does not mutate existing stock. Minified items are counted by their inner ThingDef.
 
 ## Overflow handling
 
