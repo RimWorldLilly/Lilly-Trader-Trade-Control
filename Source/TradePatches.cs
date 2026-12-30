@@ -48,6 +48,54 @@ namespace Lilly.TraderTradeControl
         }
     }
 
+    // TraderWillTrade is the row-level gate controlling whether a trader accepts
+    // the ThingDef from the colony. It is distinct from PlayerSellableNow.
+    [HarmonyPatch]
+    internal static class Tradeable_TraderWillTrade_AllItemsPurchasablePatch
+    {
+        private static MethodBase TargetMethod()
+        {
+            return AccessTools.PropertyGetter(typeof(Tradeable), "TraderWillTrade");
+        }
+
+        [HarmonyPostfix]
+        private static void Postfix(ref bool __result)
+        {
+            if (TradeFilterManager.ShouldForceAllItemsPurchasable(TradeSession.trader))
+                __result = true;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class TradeUtility_PlayerSellableNow_AllItemsPurchasablePatch
+    {
+        private static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(typeof(TradeUtility), "PlayerSellableNow", new[] { typeof(Thing) });
+        }
+
+        [HarmonyPostfix]
+        private static void Postfix(Thing __0, ref bool __result)
+        {
+            ITrader trader = TradeSession.trader;
+            if (!TradeFilterManager.ShouldForceAllItemsPurchasable(trader) || __0 == null)
+                return;
+
+            Thing thing = __0 is MinifiedThing minified && minified.InnerThing != null
+                ? minified.InnerThing
+                : __0;
+
+            // Preserve vanilla freshness and corpse-worn apparel restrictions.
+            if (thing.IsNotFresh() || (thing is Apparel apparel && apparel.WornByCorpse))
+            {
+                __result = false;
+                return;
+            }
+
+            __result = TradeFilterManager.IsAllItemsCategory(thing.def);
+        }
+    }
+
     [HarmonyPatch(typeof(TradeUtility), nameof(TradeUtility.EverPlayerSellable), new[] { typeof(ThingDef) })]
     internal static class TradeUtility_EverPlayerSellable_TradeControlPatch
     {

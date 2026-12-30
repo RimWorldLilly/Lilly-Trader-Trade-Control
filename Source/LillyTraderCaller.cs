@@ -71,12 +71,23 @@ namespace Lilly.TraderTradeControl
                 // generating stock so holder ownership and trader stock patches see it.
                 map.passingShipManager.AddShip(newShip);
                 newShip.GenerateThings();
-                NonStackableStockLimitUtility.ClampOwner(
-                    newShip.GetDirectlyHeldThings(),
-                    TraderTradeControlSettingsLimit.Current,
-                    newShip.Goods);
 
-                if (!newShip.Goods.Any())
+                List<Thing> generatedGoods = newShip.Goods.Where(thing => thing != null).ToList();
+                int generatedSilver = generatedGoods
+                    .Where(thing => thing.def == ThingDefOf.Silver)
+                    .Sum(thing => thing.stackCount);
+                MyLog.Message("Lilly trader stock generation: TraderKindDef=" + traderKind.defName
+                    + "; StockGenerators=" + (traderKind.stockGenerators?.Count ?? 0)
+                    + "; NonStackableLimit=" + TraderTradeControlSettingsLimit.Current
+                    + "; Goods=" + generatedGoods.Count
+                    + "; Silver=" + generatedSilver
+                    + "; GoodsDefs=" + string.Join(", ", generatedGoods
+                        .Select(thing => thing.def?.defName)
+                        .Where(name => !string.IsNullOrEmpty(name))
+                        .Distinct()
+                        .Take(30)));
+
+                if (generatedGoods.Count == 0)
                 {
                     newShip.Depart();
                     return Fail("Lilly 상인의 재고를 생성하지 못했습니다. 거래 가능한 품목 Def를 확인하세요.");

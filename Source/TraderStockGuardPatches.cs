@@ -249,20 +249,6 @@ namespace Lilly.TraderTradeControl
         }
     }
 
-    [HarmonyPatch(typeof(TradeShip), nameof(TradeShip.GenerateThings))]
-    [HarmonyPriority(Priority.Last)]
-    internal static class TradeShip_GenerateThings_NonStackableLimit
-    {
-        [HarmonyPostfix]
-        private static void Postfix(TradeShip __instance)
-        {
-            NonStackableStockLimitUtility.ClampOwner(
-                __instance?.GetDirectlyHeldThings(),
-                TraderTradeControlSettingsLimit.Current,
-                __instance?.Goods);
-        }
-    }
-
     [HarmonyPatch]
     [HarmonyPriority(Priority.Last)]
     internal static class SettlementBase_TraderTracker_RegenerateStock_NonStackableLimit

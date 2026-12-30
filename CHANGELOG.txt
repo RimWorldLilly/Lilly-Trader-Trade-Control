@@ -1,3 +1,8 @@
+v1.1.36
+- [구매 경로 수정] GTG Trader Core에서 확인한 Tradeable.TraderWillTrade 및 TradeUtility.PlayerSellableNow 경로를 직접 패치. 모든 품목 구매 가능은 상인 유형 토글과 개별 선택보다 우선하고, 비신선 품목과 시체가 입은 의류는 계속 제외.
+- [전용 상인 재고 회귀 수정] 초기 정상 생성 흐름에 없던 TradeShip.GenerateThings 완료 후 강제 비스택 재고 제거와 호출자 중복 상한 적용을 제거. StockGeneratorUtility/TraderStock ThingSetMaker 단계 제한은 유지.
+- [진단] Lilly 호출 후 Goods 수, Silver 수량, StockGenerator 수 및 생성 Def 목록을 기록.
+
 v1.1.33
 - [오류 수정/안전] Settlement를 TraderName/TraderKind 조회보다 먼저 런타임 유형으로 분류하고, 기타 상인 물리 제거 단계에서도 trader/entity 양쪽의 Pawn, Caravan, TradeShip, Settlement를 명시적으로 제외.
 
