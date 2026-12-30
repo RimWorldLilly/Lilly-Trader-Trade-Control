@@ -55,7 +55,7 @@ RimWorld 1.7에서 상인별 거래 품목과 재고 생성을 관리하는 모�
 - 필수 의존성: Harmony 3.0, Lilly Framework
 - GTG Trader Core는 설계 참고 자료이며 의존성으로 요구하거나 DLL/코드를 포함하지 않습니다.
 - 다른 모드의 고유 ITrader 또는 상인 생성 파이프라인은 유형 판별 결과에 따라 기타 상인으로 처리될 수 있습니다.
-- Windows/.NET SDK 10 GitHub Actions Release 빌드는 성공했습니다. 게임 로드 및 거래 기능 테스트는 아직 완료하지 않았습니다. 검증 상태는 plan.md에서 추적합니다.
+- Windows/.NET SDK 10 GitHub Actions Release 빌드에서 Lilly Framework DLL 참조, 컴파일 및 Assemblies DLL 자동 커밋까지 성공했습니다. 게임 로드 및 인게임 UI·거래 기능 테스트는 아직 완료하지 않았습니다. 검증 상태는 plan.md에서 추적합니다.
 
 ## 개발
 

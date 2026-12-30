@@ -1,3 +1,9 @@
+v1.1.9
+- [수정] About.xml modVersion의 PATCH를 main 누적 커밋 수 9에 맞춤.
+
+v1.1.8
+- [빌드] Lilly Framework 참조를 포함한 Windows/.NET SDK 10 Release 컴파일 성공 및 Assemblies/LillyTraderTradeControl.dll 자동 커밋.
+
 v1.1.7
 - [UI] 품목 관리창 왼쪽에 Lilly Framework 기반 출처 모드 및 계층형 카테고리 탐색을 추가하고, 판매/구매 체크 열을 기존처럼 한 품목 행에 유지.
 - [탐색] 검색·모드·카테고리·거래 상태 필터를 현재 표시 항목 일괄 작업 범위에 반영.

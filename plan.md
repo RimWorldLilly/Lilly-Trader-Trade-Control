@@ -150,7 +150,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 | TASK-09 | .NET SDK 10 Release 컴파일 | [x] |
 | TASK-10 | 새 세이브/기존 세이브/상인 유형별 게임 내 거래 테스트 | [ ] |
 | TASK-11 | 대량 ThingDef UI 성능 및 작은 창 크기 테스트 | [ ] |
-| TASK-12 | Lilly Framework 모드/카테고리 트리 연결 및 CI 참조 설정 | [~] |
+| TASK-12 | Lilly Framework 모드/카테고리 트리 연결 및 CI 참조 설정 | [x] |
 
 ### 필수 테스트
 
@@ -189,11 +189,12 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 
 ## 10. 현재 상태
 
-- 품목 창은 Lilly Framework `ModCategoryTreeDrawer` 기반 모드 / 카테고리 / 품목 탐색으로 전환하는 작업을 진행 중. Framework DLL 참조와 필수 의존성을 추가했으며 CI 컴파일 검증 대기.
+- 품목 창은 Lilly Framework `ModCategoryTreeDrawer` 기반 모드 / 카테고리 / 품목 탐색으로 전환 완료. Framework 필수 의존성과 컴파일 참조를 추가했고, Windows/.NET SDK 10 Release 빌드 및 DLL 커밋까지 CI에서 성공 확인. [CI run 52712701291](https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52712701291).
 
 - 저장소 초기 문서/프로젝트/코드 골격 작성.
-- 빌드: GitHub Actions Windows/.NET SDK 10 Release 빌드 성공 (코드 커밋 b98d42be 및 버전 메타데이터 커밋 0e67741d 기준).
-- DLL: Assemblies/LillyTraderTradeControl.dll 생성 및 저장소 커밋 확인.
+- 빌드: GitHub Actions Windows/.NET SDK 10 Release 빌드 성공. Framework 참조 DLL 체크아웃, 빌드 및 출력 검증 단계 성공 (run 52712701291).
+- DLL: Assemblies/LillyTraderTradeControl.dll 생성 및 자동 커밋 확인 (commit 5379d761).
 - 게임 로드: 미실행.
 - 인게임 기능 테스트: 미실행.
+- 게임 로드 및 인게임 UI·거래 기능 테스트는 미실행이며 별도 검증이 필요.
 - 다음 우선 작업: Framework 트리 UI와 대량 품목 창을 게임 내에서 검증하고, 거래 방향·상인 유형·오버플로우·비스택 상한을 테스트.
