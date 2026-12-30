@@ -312,3 +312,9 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 사용자 실행 버튼 기록과 진단 결과는 Player.log와 분리해 Config/LillyTraderTradeControl/ButtonActions.log에 저장한다.
 - Mod Settings 메인창은 상인 유형 / 거래 및 재고의 2열 패널과 하단 진단 도구 영역으로 재배치한다.
 - 대량 품목창은 Framework `showNavigationCounts: false`, 캐시된 visibleDefs 재사용 및 전체 보기의 선택 변경 목록 유지로 반복 계산을 줄인다.
+
+
+## 2026-12-30 1.7 API 및 품목창 레이아웃 보정
+- RimWorld 1.7 Tradeability enum에 없는 Stockable 사용을 금지한다. 상인이 판매할 수 있는 Def 진단은 Buyable 또는 All 값을 확인한다.
+- 검색 및 표시 개수 행과 라디오 필터 행을 분리해 컨트롤이 겹치지 않게 한다.
+- 품목창에서 개별 체크가 변경될 때 Framework 선택 키 캐시도 동기화한다.

@@ -28,7 +28,7 @@ The Mod Settings main window separates trader groups and trade/stock options int
 6. Use **Call Own Trader** to summon only this mod's dedicated Lilly orbital trader. The same action is available under the developer menu at `Lilly Trader > Call mod-created Lilly trader`.
 7. The target player-home map must have a powered comms console and an active orbital trade beacon. The same dedicated trader kind may be summoned multiple times; each call creates a separate TradeShip.
 8. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
-9. Use search and the radio-button view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected. Large lists virtualize visible rows, and a checkbox change in the All Items view does not rebuild the entire tree.
+9. Use search and the radio-button view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected. Large lists virtualize visible rows, separate the search and radio-filter rows, and a checkbox change in the All Items view does not rebuild the entire tree.
 10. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
 
 Settings are persisted through ModSettings. Searching, changing the selected mod or category, and changing the view filter do not reset item selections. Category foldouts are transient navigation state for the current window.

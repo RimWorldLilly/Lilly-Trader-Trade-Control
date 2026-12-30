@@ -14,7 +14,7 @@ namespace Lilly.TraderTradeControl
 
         private const float PanelGap = 10f;
         private const float MainPanelHeight = 198f;
-        private const float DiagnosticsPanelHeight = 92f;
+        private const float DiagnosticsPanelHeight = 96f;
 
         internal static void Draw(Rect inRect, TraderTradeControlSettings settings)
         {

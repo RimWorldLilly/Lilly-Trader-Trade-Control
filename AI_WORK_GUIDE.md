@@ -43,7 +43,7 @@
 - 프레임워크 `ModCategoryTreeState`는 창 인스턴스 필드로 유지한다. 선택 데이터는 기존 ModSettings에 남기고 탐색/접기 상태는 창 단위로만 유지한다.
 - 목록 항목은 버튼 스타일이 아니라 일반 행과 체크박스로 표시한다.
 - 대량 목록은 검색 결과를 캐시하고 스크롤 뷰에서 보이는 행만 렌더링한다. 대량 목록에서는 Framework `showNavigationCounts: false`를 사용해 모드/카테고리별 전체 선택 개수를 매 프레임 계산하지 않는다.
-- GUI Draw마다 `visibleDefs`를 전체 복사하지 않는다. 일괄 작업은 기존 캐시 목록을 직접 사용한다.
+- GUI Draw마다 `visibleDefs`를 전체 복사하지 않는다. 일괄 작업은 기존 캐시 목록을 직접 사용한다. 검색 및 개수 행과 라디오 필터는 별도 행으로 그린다.
 - 전체 보기에서 개별 항목 체크가 바뀌면 전체 목록을 재생성하지 않는다. 거래 상태 필터가 활성화된 경우에만 결과 목록을 갱신한다.
 - 사용자 실행 진단 결과와 버튼 실행 기록은 `Config/LillyTraderTradeControl/ButtonActions.log`에 기록하고 일반 런타임/오류 로그는 Player.log를 사용한다.
 - 전용 TraderKindDef 재고는 `ThingCategoryDefOf.Root` 전체 하위의 Stockable ThingDef에서 생성한다. 호출 성공 여부는 Silver가 아니라 은화 외 판매 품목 수로 판정한다.

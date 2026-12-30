@@ -80,6 +80,14 @@ namespace Lilly.TraderTradeControl
                 new Rect(inRect.x, y, ModCategoryTreeDrawer.SearchOnlyPreferredWidth, 26f),
                 pickerState);
 
+            Rect countRect = new Rect(
+                inRect.x + ModCategoryTreeDrawer.SearchOnlyPreferredWidth + 10f,
+                y,
+                inRect.width - ModCategoryTreeDrawer.SearchOnlyPreferredWidth - 10f,
+                26f);
+            Widgets.Label(countRect, "표시: " + visibleDefs.Count + " / " + allDefs.Count);
+            y += 32f;
+
             DrawViewFilterRadios(new Rect(inRect.x, y, inRect.width, 28f));
             y += 34f;
 
@@ -87,13 +95,6 @@ namespace Lilly.TraderTradeControl
                 RefreshFilteredDefs();
 
             EnsureVisibleDefs();
-
-            Rect countRect = new Rect(
-                inRect.x + ModCategoryTreeDrawer.SearchOnlyPreferredWidth + 10f,
-                inRect.y + 30f,
-                inRect.width - ModCategoryTreeDrawer.SearchOnlyPreferredWidth - 10f,
-                26f);
-            Widgets.Label(countRect, "표시: " + visibleDefs.Count + " / " + allDefs.Count);
 
             // Reuse the cached visible list; do not copy thousands of ThingDefs per GUI pass.
             List<ThingDef> bulkTargets = visibleDefs;
@@ -175,7 +176,13 @@ namespace Lilly.TraderTradeControl
                 drawItem: (rowRect, item, active, setActive) =>
                 {
                     if (DrawItemRow(rowRect, item.Value, buyDisabled))
+                    {
                         rowChanged = true;
+                        if (settings.IsTraderSellAllowed(item.Value) || settings.IsTraderBuyAllowed(item.Value))
+                            pickerSelectedKeys.Add(item.Key);
+                        else
+                            pickerSelectedKeys.Remove(item.Key);
+                    }
                 },
                 itemRowHeight: RowHeight,
                 drawItemHeader: DrawItemHeader,
@@ -230,6 +237,7 @@ namespace Lilly.TraderTradeControl
             if (Widgets.RadioButtonLabeled(rect, label, selected) && !selected)
             {
                 viewFilter = filter;
+                TraderActionLog.RecordButton("품목 보기 필터 변경", FilterLabel(filter));
                 filterDirty = true;
             }
 

@@ -86,15 +86,15 @@ namespace Lilly.TraderTradeControl
                 ThingCategoryDef legacyItemsCategory =
                     DefDatabase<ThingCategoryDef>.GetNamedSilentFail("Items");
                 int rootStockableCandidates = rootCategory?.DescendantThingDefs?
-                    .Count(def => def != null && def.tradeability == Tradeability.Stockable) ?? 0;
+                    .Count(def => def != null && (def.tradeability == Tradeability.Buyable || def.tradeability == Tradeability.All)) ?? 0;
                 int oldItemsStockableCandidates = legacyItemsCategory?.DescendantThingDefs?
-                    .Count(def => def != null && def.tradeability == Tradeability.Stockable) ?? 0;
+                    .Count(def => def != null && (def.tradeability == Tradeability.Buyable || def.tradeability == Tradeability.All)) ?? 0;
 
                 string generationReport = "TraderKindDef=" + traderKind.defName
                     + "; StockGenerators=" + (traderKind.stockGenerators?.Count ?? 0)
                     + "; StockCategory=Root"
-                    + "; RootStockableCandidates=" + rootStockableCandidates
-                    + "; PreviousItemsCategoryStockableCandidates=" + oldItemsStockableCandidates
+                    + "; RootTraderSellCandidates=" + rootStockableCandidates
+                    + "; PreviousItemsCategoryTraderSellCandidates=" + oldItemsStockableCandidates
                     + "; NonStackableLimit=" + TraderTradeControlSettingsLimit.Current
                     + "; TotalGoods=" + generatedGoods.Count
                     + "; SellGoods=" + generatedSellGoods.Count
