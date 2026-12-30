@@ -6,6 +6,7 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 
 - Independently enable or disable rule application for your own trader, visitors, caravans, orbital traders, settlements, and other traders.
 - The default own-trader name is **Lilly**. It matches `ITrader.TraderName` exactly, ignoring letter case.
+- Adds this mod's dedicated orbital trader, `Lilly_OrbitalTrader`, with summon buttons in Mod Settings and the developer menu.
 - Edit **Trader Sells** and **Trader Buys** in separate columns of one item-management window.
 - Browse items using the **source-mod list and hierarchical category tree** on the left, provided by Lilly Framework. Selecting a parent category includes items in its descendants.
 - **Trader can buy all items** bypasses the per-item buy selection while preserving the saved individual selections.
@@ -20,9 +21,11 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 3. The default own-trader identifier is `Lilly`. A trader whose `ITrader.TraderName` matches this exact name (case-insensitive) is classified as **Own**.
 4. Enable Remove Other Traders to remove unclassified traders other than the named own trader.
 5. Enter the maximum number of generated non-stackable items. A value of 0 disables non-stackable stock generation.
-6. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
-7. Use search and the view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
-8. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
+6. Use **Call Own Trader** to summon only this mod's dedicated Lilly orbital trader. The same action is available under the developer menu at `Lilly Trader > Call mod-created Lilly trader`.
+7. The target player-home map must have a powered comms console and an active orbital trade beacon. Duplicate calls are blocked while the dedicated ship is already present on that map.
+8. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
+9. Use search and the view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
+10. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
 
 Settings are persisted through ModSettings. Searching, changing the selected mod or category, and changing the view filter do not reset item selections. Category foldouts are transient navigation state for the current window.
 
@@ -48,6 +51,14 @@ Trader Buys preserves vanilla market-value, category, freshness, biocoding, fact
 
 Trader-side aggregate counts are saturated at the maximum integer value when the long sum exceeds the int range or wraps to a negative result. The trader-specific guard does not alter colony-side inventory counts.
 
+## Mod-owned Lilly trader
+
+- This mod defines a dedicated `TraderKindDef` named `Lilly_OrbitalTrader`. The summon action does not randomly choose or invoke vanilla or third-party trader kinds.
+- The ship generates 15–24 tradeable ThingDefs from the `Items` category, with a base per-def count range of 1–30. The existing per-ThingDef non-stackable cap is still applied.
+- Its visible trader name comes from the own-trader-name setting (default `Lilly`). The custom TraderKindDef is also recognized directly, so the summoned ship belongs to the Own group.
+- Use **Call Own Trader** in Mod Settings or the developer action `Lilly Trader > Call mod-created Lilly trader`.
+- The target player-home map needs a powered comms console and an active orbital trade beacon. A second ship of this dedicated type is not spawned while one is already present on the same map.
+
 ## Trader classification and Remove Other Traders
 
 - **Own** is not a special vanilla trader class. It is any `ITrader` whose `TraderName` exactly matches the configured own-trader name. The default is `Lilly`, compared without regard to letter case. Pawn traders expose the Pawn's short name; caravans expose their trader-tracker name.
@@ -61,7 +72,7 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 - Required dependencies: Harmony 3.0 and Lilly Framework
 - GTG Trader Core is an architectural reference only. It is not a required dependency and no GTG DLL/source is bundled.
 - Third-party ITrader implementations may be classified as Other.
-- The Windows/.NET SDK 10 GitHub Actions Release build succeeded, including the Lilly Framework assembly reference, compilation, and automatic DLL commit. In-game verification of own-trader classification and physical removal remains pending. See plan.md for verification status.
+- The Windows/.NET SDK 10 GitHub Actions Release build succeeded, including the Lilly Framework assembly reference, compilation, and automatic DLL commit. In-game verification of the custom trader summon, own-trader classification, and physical removal remains pending. See plan.md for verification status.
 
 ## Development
 

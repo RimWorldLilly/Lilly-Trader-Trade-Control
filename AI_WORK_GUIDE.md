@@ -18,7 +18,8 @@
 ## 핵심 설계
 
 - 상인 종류별 관리 토글: 내 상인, 방문객 Pawn, Caravan, TradeShip(궤도), Settlement, 기타 ITrader.
-- 내 상인은 ModSettings의 `ownTraderName`(기본값 `Lilly`)과 `ITrader.TraderName`의 대소문자 무시 완전 일치로 분류한다. Own 우선 판별이 기본 런타임 유형 판별보다 앞선다.
+- 내 상인은 ModSettings의 `ownTraderName`(기본값 `Lilly`)과 `ITrader.TraderName`의 대소문자 무시 완전 일치로 분류한다. 이 모드 전용 `Lilly_OrbitalTrader` Def는 이름 설정과 별도로 DefName으로도 Own 그룹임을 판별한다. Own 우선 판별이 기본 런타임 유형 판별보다 앞선다.
+- 모드 전용 궤도 상인 호출은 `LillyTraderCaller`와 XML `Lilly_OrbitalTrader` TraderKindDef를 사용한다. 바닐라/다른 모드 TraderKindDef를 무작위로 선택하지 않는다. Mod Settings 버튼과 LudeonTK DebugAction은 같은 호출 메서드를 사용한다.
 - 거래 품목 창은 단일 목록이며 ThingDef마다 상인 판매와 상인 구매를 두 열로 편집한다.
 - 판매/구매는 서로 다른 방향이다. 상인 판매는 trader stock 쪽을 제한하고, 상인 구매는 플레이어 쪽의 판매 가능 목록을 제한한다.
 - 모든 품목 구매 가능 옵션은 개별 구매 선택을 우회하되, PlayerSellableNow의 신선도·생체 인증·진영 등 나머지 안전 조건을 보존한다.
@@ -30,7 +31,7 @@
 
 ## UI 규칙
 
-- Options > Mod Settings에는 상인 유형(Own 포함), 내 상인 이름, 기타 상인 제거, 모든 품목 구매 가능, 비스택 숫자 입력과 별도 품목 관리 창 진입을 둔다.
+- Options > Mod Settings에는 상인 유형(Own 포함), 내 상인 이름, 기타 상인 제거, 모든 품목 구매 가능, 비스택 숫자 입력, 내 상인 호출 버튼과 별도 품목 관리 창 진입을 둔다.
 - 거래 품목 창은 탭을 분리하지 않고 판매/구매 두 체크 열을 한 목록에 둔다.
 - 검색 입력 왼쪽에 반드시 검색 : 라벨을 둔다.
 - 좌측 탐색은 프레임워크 `ModCategoryTreeDrawer`의 모드 / 계층형 카테고리 / 품목 3열 구성을 사용한다.
@@ -54,7 +55,8 @@
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
 | TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |
 | OverflowGuardPatches.cs | trader-side 집계 수량 오버플로우 방어 |
-| TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃, Own 식별 이름 및 제거 옵션 |
+| TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃, Own 식별 이름, 제거 및 호출 버튼 |
+| Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 전용 궤도 TraderKindDef 및 Items 카테고리 재고 생성기 |
 | OtherTraderRemoval.cs | 기타 ITrader 월드 제거 수명주기 |
 | TradeItemsWindow.cs | 별도 대량 품목 관리 UI 및 Framework 모드/카테고리 트리 연결 |
 | MyLog.cs | Verse.Log 기반 로깅 및 Debug 설정 연결 |
@@ -64,6 +66,7 @@
 - API 시그니처의 조사 근거는 RimWorld 1.7 RimWorldLib의 Assembly-CSharp 소스와 프로젝트 참조 DLL이다. 실제 CI 빌드 및 게임 테스트는 별도로 해야 한다.
 - Framework 공개 API 사용 전 `Skills/category-tree-picker/SKILL.md`와 해당 저장소 공개 소스를 확인한다. `ModCategoryTreeDrawer`는 탐색 UI만 소유하고 품목 선택/ModSettings 저장/거래 동작은 이 모드가 계속 소유한다.
 - 실제 거래창의 ITrader 구현 타입이 예상과 다르면 TraderTypeResolver를 수정하고 각 유형의 테스트를 갱신한다.
+- 호출 시 `LillyTraderCaller`는 플레이어 정착지 맵, 작동 중인 Building_CommsConsole, Building_OrbitalTradeBeacon.AllPowered 조건을 확인한다. 기존 동일 Def의 TradeShip이 해당 맵에 있으면 중복 호출을 차단한다. TradeShip 이름을 PassingShipManager.AddShip보다 먼저 설정해 기타 상인 제거 패치에서 Own으로 인식되도록 한다.
 - removeOtherTraders는 Own 이름 일치 대상을 제외하고, 방문객/캐러밴/궤도/정착지로 분류되지 않는 미분류 ITrader만 물리 제거한다. WorldObject, PassingShip, Thing의 생성/추가 진입점과 WorldComponent 재검사를 함께 사용한다. 별도 래퍼 등 공통 수명주기가 없는 제3자 구현은 거래 목록에서만 차단하고 제거 불가 경고를 유형별 한 번 기록한다.
 - `ITrader.TraderName`은 유형별 실제 표시 이름이다. Pawn 상인은 Pawn LabelShort, 캐러밴은 trader tracker 이름을 반환하므로 DefName이나 모드 이름과 혼동하지 않는다.
 - stock generator가 TraderStock 외 경로로 품목을 추가하는 경우 final trade list guard가 적용되는지 확인한다.

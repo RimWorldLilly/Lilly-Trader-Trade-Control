@@ -26,10 +26,10 @@
     <li>Lilly.Framework</li>
   </loadAfter>
   <description>[한국어]
-RimWorld 1.7의 상인 거래 품목과 재고 생성을 제어합니다. 내 상인 이름 기본값은 Lilly이며, ITrader.TraderName과 완전 일치하는 대상을 독립적인 내 상인 그룹으로 분류합니다. 방문객, 캐러밴, 궤도, 정착지 및 기타 상인 유형별 설정과 Lilly Framework 기반 좌측 모드/계층형 카테고리 탐색을 제공합니다. 기타 상인 제거는 내 상인과 기본 유형을 제외한 미분류 ITrader 객체를 가능한 엔티티 수명주기에 따라 월드에서 제거합니다.
+RimWorld 1.7의 상인 거래 품목과 재고 생성을 제어합니다. 내 상인 이름 기본값은 Lilly이며, ITrader.TraderName과 완전 일치하는 대상을 독립적인 내 상인 그룹으로 분류합니다. 방문객, 캐러밴, 궤도, 정착지 및 기타 상인 유형별 설정과 Lilly Framework 기반 좌측 모드/계층형 카테고리 탐색을 제공합니다. 이 모드는 전용 Lilly 궤도 상인을 정의하며 모드 옵션과 개발자 메뉴에서 직접 호출할 수 있습니다. 기타 상인 제거는 내 상인과 기본 유형을 제외한 미분류 ITrader 객체를 가능한 엔티티 수명주기에 따라 월드에서 제거합니다.
 
 사용 방법:
-Options > Mod Settings > Lilly Trader Trade Control에서 내 상인 이름(기본 Lilly), 상인 유형별 설정, 기타 상인 제거 및 생성 설정을 지정하세요. 거래 품목 관리 창에서 좌측 모드 목록과 카테고리 트리로 품목 범위를 좁히고 검색/거래 상태 필터와 판매·구매 일괄 작업을 사용하세요. 비스택 품목 최대 생성 개수 기본값은 5입니다.
+Options > Mod Settings > Lilly Trader Trade Control에서 내 상인 이름(기본 Lilly), 상인 유형별 설정, 기타 상인 제거 및 생성 설정을 지정하세요. 내 상인 호출 버튼은 모드 전용 궤도 상인만 생성하며 작동 중인 통신 단말기와 궤도 무역 비콘이 필요합니다. 거래 품목 관리 창에서 좌측 모드 목록과 카테고리 트리로 품목 범위를 좁히고 검색/거래 상태 필터와 판매·구매 일괄 작업을 사용하세요. 비스택 품목 최대 생성 개수 기본값은 5입니다.
 
 기존 상인 재고 생성 규칙을 유지하며, 선택한 품목을 기존 생성기가 만들지 않는 상인에게 강제로 추가하지는 않습니다. 모든 품목 구매 가능은 개별 품목 구매 선택을 무시하지만 신선도, 생체 인증 및 기타 안전 거래 조건은 유지합니다.
 
@@ -39,14 +39,14 @@ Options > Mod Settings > Lilly Trader Trade Control에서 내 상인 이름(기�
 라이선스: GNU General Public License v3.0 only (GPL-3.0-only). Copyright (C) 2026 Lilly. LICENSE 파일 참조.
 
 [English]
-Controls trader trade items and generated stock in RimWorld 1.7. The default own-trader name is Lilly; an ITrader whose TraderName exactly matches this value is classified in its own group. Includes per-trader-type controls and Lilly Framework mod/category navigation, plus physical removal of unclassified ITrader entities while preserving the named own trader and the visitor, caravan, orbital, and settlement groups.
+Controls trader trade items and generated stock in RimWorld 1.7. The default own-trader name is Lilly; an ITrader whose TraderName exactly matches this value is classified in its own group. Includes per-trader-type controls and Lilly Framework mod/category navigation, plus a dedicated mod-owned Lilly orbital trader that can be summoned from Mod Settings or the developer menu. Unclassified ITrader entities can be physically removed while preserving the named own trader and the visitor, caravan, orbital, and settlement groups.
 
-Use Options > Mod Settings > Lilly Trader Trade Control to set the own-trader name (default Lilly), select trader groups, configure Remove Other Traders, and open Manage Trade Items. Narrow the item list with the mod column and category tree on the left, then use search and trade-state filters. Bulk actions apply to the currently visible results. Existing stock generators are preserved; enabling an item does not force a trader to generate stock that its original generators do not provide. The all-items purchase option bypasses individual item selection while retaining other safety checks such as freshness and biocoding. Remove Other Traders removes unclassified ITrader entities using their WorldObject, PassingShip, or Thing lifecycle; unsupported third-party wrapper objects remain excluded from trade lists.
+Use Options > Mod Settings > Lilly Trader Trade Control to set the own-trader name (default Lilly), select trader groups, configure Remove Other Traders, summon the dedicated mod-owned Lilly orbital trader, and open Manage Trade Items. Narrow the item list with the mod column and category tree on the left, then use search and trade-state filters. Bulk actions apply to the currently visible results. Existing stock generators are preserved; enabling an item does not force a trader to generate stock that its original generators do not provide. The all-items purchase option bypasses individual item selection while retaining other safety checks such as freshness and biocoding. Remove Other Traders removes unclassified ITrader entities using their WorldObject, PassingShip, or Thing lifecycle; unsupported third-party wrapper objects remain excluded from trade lists.
 
 Required dependencies: Harmony 3.0 and Lilly Framework.
 License: GNU General Public License v3.0 only (GPL-3.0-only). Copyright (C) 2026 Lilly. See LICENSE.
 
 More details and source code:
 https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control</description>
-  <modVersion>1.1.10</modVersion>
+  <modVersion>1.1.12</modVersion>
 </ModMetaData>

@@ -23,6 +23,7 @@
 ### 포함
 
 - 내 상인 이름(기본 Lilly), 방문객, 캐러밴, 궤도, 정착지, 기타 상인 유형별 설정 적용 토글.
+- 이 모드가 정의한 전용 `Lilly_OrbitalTrader`를 모드 옵션 및 개발자 메뉴에서 직접 호출.
 - ThingDef 단위 상인 판매/구매 체크를 한 창의 두 열에서 편집.
 - 모든 품목 구매 가능 옵션.
 - Lilly Framework의 좌측 모드 목록 및 계층형 ThingCategoryDef 카테고리 트리.
@@ -60,6 +61,7 @@
 | REQ-13 | 비스택 상한 숫자 입력 | 슬라이더가 아닌 정수 필드, 기본값 5 | [~] |
 | REQ-14 | 내 상인 식별 | TraderName 완전 일치(대소문자 무시), 기본값 Lilly, 독립 Own 설정 그룹 | [~] |
 | REQ-15 | 기타 상인 물리 제거 | 미분류 ITrader 중 Own 이름 비일치 대상을 객체 종류별 제거 수명주기로 제거 | [~] |
+| REQ-16 | 모드 전용 상인 호출 | 전용 Lilly_OrbitalTrader Def만 생성하며 Mod Settings와 DebugAction에서 같은 호출 로직 사용 | [~] |
 
 ## 3. 기술 조사 결과
 
@@ -87,6 +89,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 
 - 상단: 내 상인(TraderName 기본 Lilly), 방문객, 캐러밴, 궤도, 정착지, 기타 상인 적용 토글.
 - 중단: 기타 상인 제거, 상인이 모든 품목 구매 가능.
+- 호출 행: 모드 전용 Lilly_OrbitalTrader 호출 버튼과 거래 품목 관리 버튼.
 - 숫자 입력: 비스택 품목 최대 생성 개수 (기본 5).
 - 하단: 별도 거래 품목 관리 창 열기.
 - 검색 목록 전체를 기본 Mod Settings 창에 넣지 않는다.
@@ -112,6 +115,8 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 | TraderTradeControlSettings.cs | 유형별 토글과 DefName 선택 예외 저장 |
 | TraderTypeResolver.cs | Own 이름 우선 판별 및 ITrader 유형 판별 |
 | OtherTraderRemoval.cs | 미분류 ITrader 월드 제거, 생성/추가 시점과 주기 재검사 |
+| LillyTraderCaller.cs | 전용 Lilly TraderKindDef의 맵 조건 검사, 중복 방지, TradeShip 생성/재고/도착 편지 및 개발자 호출 |
+| Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 소유 궤도 상인 종류와 Item category stock generator |
 | TradeFilterManager.cs | 방향별 거래 허용 판단 |
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
 | TraderStockGuardPatches.cs | 무가치 수량 및 비스택 재고 제한 |
@@ -158,6 +163,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 | TASK-12 | Lilly Framework 모드/카테고리 트리 연결 및 CI 참조 설정 | [x] |
 | TASK-13 | 내 상인 이름 식별(기본 Lilly) 및 별도 설정 그룹 | [~] |
 | TASK-14 | 미분류 기타 ITrader 실제 객체 제거와 주기 재검사 | [~] |
+| TASK-15 | 모드 전용 Lilly_OrbitalTrader Def 및 모드 옵션/개발자 메뉴 호출 | [~] |
 
 ### 필수 테스트
 
@@ -173,6 +179,11 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [ ] 기타 ITrader인 WorldObject, PassingShip, Thing이 각 수명주기 API로 월드에서 제거되는지 확인.
 - [ ] 방문객 Pawn, Caravan, TradeShip, Settlement는 기타 상인 제거 설정으로 삭제되지 않는지 확인.
 - [ ] 기타 ITrader 제거를 켠 상태에서 저장 로드 및 제3자 상인 생성 시점에 정리되는지 확인.
+- [ ] 옵션 버튼과 개발자 메뉴가 전용 Lilly_OrbitalTrader만 호출하고 바닐라/제3자 상인을 생성하지 않는지 확인.
+- [ ] 동일 맵에 Lilly_OrbitalTrader가 있을 때 중복 호출이 차단되는지 확인.
+- [ ] 통신 단말기/무역 비콘이 없는 맵에서 호출이 안전하게 거부되는지 확인.
+- [ ] 호출된 TradeShip이 Own 그룹으로 분류되고 기타 상인 제거 대상에서 보호되는지 확인.
+- [ ] 사용자 지정 내 상인 이름이 생성된 TradeShip 이름과 Own 판별에 반영되는지 확인.
 - [ ] 검색/거래 상태 필터/모드/카테고리/일괄 체크가 수백~수천 항목에서 반응하는지 확인.
 - [ ] 부모 카테고리 선택 시 모든 하위 카테고리 품목이 표시되는지 확인.
 - [ ] 카테고리 접기/펼치기, 검색 중 조상 경로 임시 표시, 검색 해제 후 접힘 상태 복원을 확인.
@@ -210,4 +221,4 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 게임 로드: 미실행.
 - 인게임 기능 테스트: 미실행.
 - 게임 로드 및 인게임 UI·거래 기능 테스트는 미실행이며 별도 검증이 필요.
-- 다음 우선 작업: Own 이름 분류와 미분류 상인 실제 제거를 인게임에서 검증하고, Framework 트리 UI·거래 방향·상인 유형·오버플로우·비스택 상한도 테스트.
+- 다음 우선 작업: 전용 Lilly 상인 호출, Own 이름 분류와 미분류 상인 실제 제거를 인게임에서 검증하고, Framework 트리 UI·거래 방향·상인 유형·오버플로우·비스택 상한도 테스트.

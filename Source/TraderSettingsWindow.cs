@@ -55,7 +55,7 @@ namespace Lilly.TraderTradeControl
                 ownTraderNameChanged = true;
             }
             TooltipHandler.TipRegion(ownNameRect,
-                "ITrader.TraderName과 대소문자를 구분하지 않고 완전히 일치하는 상인을 '내 상인'으로 분류합니다. 기본값은 Lilly입니다.");
+                "ITrader.TraderName과 대소문자를 구분하지 않고 완전히 일치하는 상인을 '내 상인'으로 분류합니다. 호출되는 모드 상인도 이 이름을 사용합니다. 기본값은 Lilly입니다.");
             y += 32f;
 
             changed |= DrawToggle(new Rect(inRect.x, y, inRect.width, 28f),
@@ -79,8 +79,18 @@ namespace Lilly.TraderTradeControl
             TooltipHandler.TipRegion(numberRect, "ThingDef 종류별 비스택 재고의 최대 생성 개수입니다. 0은 생성하지 않습니다.");
             y += 38f;
 
-            Rect openRect = new Rect(inRect.x, y, 230f, 32f);
-            if (Widgets.ButtonText(openRect, "거래 품목 관리"))
+            float buttonGap = 12f;
+            float callWidth = Mathf.Min(180f, (inRect.width - buttonGap) * 0.42f);
+            float manageWidth = inRect.width - callWidth - buttonGap;
+            Rect callRect = new Rect(inRect.x, y, callWidth, 32f);
+            Rect manageRect = new Rect(callRect.xMax + buttonGap, y, manageWidth, 32f);
+
+            if (Widgets.ButtonText(callRect, "내 상인 호출"))
+                LillyTraderCaller.TryCallFromSettings();
+            TooltipHandler.TipRegion(callRect,
+                "이 모드가 정의한 Lilly 전용 궤도 상인만 호출합니다. 통신 단말기와 궤도 무역 비콘이 필요합니다.");
+
+            if (Widgets.ButtonText(manageRect, "거래 품목 관리"))
                 Find.WindowStack.Add(new TradeItemsWindow(settings));
 
             if (changed)

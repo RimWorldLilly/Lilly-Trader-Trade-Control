@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+  <TraderKindDef>
+    <defName>Lilly_OrbitalTrader</defName>
+    <label>Lilly trade ship</label>
+    <orbital>true</orbital>
+    <requestable>false</requestable>
+    <commonality>0</commonality>
+    <tradeCurrency>Silver</tradeCurrency>
+    <stockGenerators>
+      <li Class="StockGenerator_Category">
+        <categoryDef>Items</categoryDef>
+        <thingDefCountRange>15~24</thingDefCountRange>
+        <countRange>1~30</countRange>
+        <maxTechLevelBuy>Archotech</maxTechLevelBuy>
+        <maxTechLevelGenerate>Archotech</maxTechLevelGenerate>
+      </li>
+    </stockGenerators>
+  </TraderKindDef>
+</Defs>

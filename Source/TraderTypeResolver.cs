@@ -22,7 +22,8 @@ namespace Lilly.TraderTradeControl
                 return TraderGroup.Other;
 
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
-            if (settings != null && settings.IsOwnTrader(trader))
+            if (trader.TraderKind?.defName == LillyTraderCaller.TraderKindDefName ||
+                (settings != null && settings.IsOwnTrader(trader)))
                 return TraderGroup.Own;
 
             if (trader is TradeShip) return TraderGroup.Orbital;

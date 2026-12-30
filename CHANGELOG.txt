@@ -1,3 +1,11 @@
+v1.1.12
+- [추가] 모드 전용 `Lilly_OrbitalTrader` TraderKindDef와 15~24종 Items 카테고리 재고 생성을 추가.
+- [호출] 모드 옵션 및 개발자 메뉴에서 전용 Lilly 상인 호출. 통신 단말기/궤도 무역 비콘 확인과 동일 맵 중복 호출 방지.
+- [분류] 호출 시 사용자 설정 상인 이름을 사용하고, 전용 TraderKindDef를 항상 Own 그룹으로 분류.
+
+v1.1.11
+- [빌드] 내 상인 이름 식별, 미분류 기타 상인 제거, WorldComponent 재검사 기능의 Windows/.NET SDK 10 Release 빌드 및 DLL 자동 커밋 성공.
+
 v1.1.10
 - [상인 분류] 내 상인 이름 설정을 추가하고 기본값 Lilly를 TraderName 완전 일치로 Own 그룹에 분류.
 - [상인 제거] 미분류 기타 ITrader를 WorldObject/PassingShip/Thing 수명주기로 실제 제거하고 생성 시점 및 월드 주기 검사 추가.
