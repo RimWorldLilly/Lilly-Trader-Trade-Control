@@ -256,17 +256,29 @@ namespace Lilly.TraderTradeControl
     [HarmonyPriority(Priority.Last)]
     internal static class SettlementBase_TraderTracker_RegenerateStock_NonStackableLimit
     {
+        private static System.Type TrackerType =>
+            AccessTools.TypeByName("RimWorld.Planet.SettlementBase_TraderTracker");
+
+        private static bool Prepare()
+        {
+            return TrackerType != null &&
+                   AccessTools.Method(TrackerType, "RegenerateStock") != null;
+        }
+
         private static MethodBase TargetMethod()
         {
-            return AccessTools.Method(typeof(SettlementBase_TraderTracker), "RegenerateStock");
+            return AccessTools.Method(TrackerType, "RegenerateStock");
         }
 
         [HarmonyPostfix]
-        private static void Postfix(SettlementBase_TraderTracker __instance)
+        private static void Postfix(object __instance)
         {
-            NonStackableStockLimitUtility.ClampOwner(
-                __instance?.GetDirectlyHeldThings(),
-                TraderTradeControlSettingsLimit.Current);
+            if (__instance is IThingHolder holder)
+            {
+                NonStackableStockLimitUtility.ClampOwner(
+                    holder.GetDirectlyHeldThings(),
+                    TraderTradeControlSettingsLimit.Current);
+            }
         }
     }
 
