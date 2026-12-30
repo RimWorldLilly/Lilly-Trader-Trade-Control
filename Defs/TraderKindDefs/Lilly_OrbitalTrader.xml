@@ -8,6 +8,10 @@
     <commonality>0</commonality>
     <tradeCurrency>Silver</tradeCurrency>
     <stockGenerators>
+      <li Class="StockGenerator_SingleDef">
+        <thingDef>Silver</thingDef>
+        <countRange>2000~4000</countRange>
+      </li>
       <li Class="StockGenerator_Category">
         <categoryDef>Items</categoryDef>
         <thingDefCountRange>15~24</thingDefCountRange>

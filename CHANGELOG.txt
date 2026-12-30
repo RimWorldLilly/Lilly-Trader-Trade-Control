@@ -1,3 +1,6 @@
+v1.1.15
+- [수정] 전용 Lilly 상인에 Silver StockGenerator_SingleDef를 추가해 은화 2,000~4,000개를 생성하도록 수정.
+
 v1.1.14
 - [수정] About.xml modVersion의 PATCH를 main 누적 커밋 수 14에 맞춤.
 

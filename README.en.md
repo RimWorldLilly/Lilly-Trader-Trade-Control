@@ -6,7 +6,7 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 
 - Independently enable or disable rule application for your own trader, visitors, caravans, orbital traders, settlements, and other traders.
 - The default own-trader name is **Lilly**. It matches `ITrader.TraderName` exactly, ignoring letter case.
-- Adds this mod's dedicated orbital trader, `Lilly_OrbitalTrader`, with summon buttons in Mod Settings and the developer menu.
+- Adds this mod's dedicated orbital trader, `Lilly_OrbitalTrader`, with summon buttons in Mod Settings and the developer menu. The ship carries 2,000–4,000 Silver.
 - Edit **Trader Sells** and **Trader Buys** in separate columns of one item-management window.
 - Browse items using the **source-mod list and hierarchical category tree** on the left, provided by Lilly Framework. Selecting a parent category includes items in its descendants.
 - **Trader can buy all items** bypasses the per-item buy selection while preserving the saved individual selections.
@@ -55,6 +55,7 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 
 - This mod defines a dedicated `TraderKindDef` named `Lilly_OrbitalTrader`. The summon action does not randomly choose or invoke vanilla or third-party trader kinds.
 - The ship generates 15–24 tradeable ThingDefs from the `Items` category, with a base per-def count range of 1–30. The existing per-ThingDef non-stackable cap is still applied.
+- A separate `StockGenerator_SingleDef` generates 2,000–4,000 Silver. `tradeCurrency=Silver` only selects the currency and does not create held Silver stock.
 - Its visible trader name comes from the own-trader-name setting (default `Lilly`). The custom TraderKindDef is also recognized directly, so the summoned ship belongs to the Own group.
 - Use **Call Own Trader** in Mod Settings or the developer action `Lilly Trader > Call mod-created Lilly trader`.
 - The target player-home map needs a powered comms console and an active orbital trade beacon. A second ship of this dedicated type is not spawned while one is already present on the same map.
