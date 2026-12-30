@@ -27,6 +27,16 @@ namespace Lilly.TraderTradeControl
 
         public static bool TryCall(Map map)
         {
+            return TryCall(map, true);
+        }
+
+        internal static bool TryCallPreparedStock(Map map)
+        {
+            return TryCall(map, false);
+        }
+
+        private static bool TryCall(Map map, bool queueIfStockIsPreparing)
+        {
             if (map == null || !map.IsPlayerHome)
                 return Fail("내 상인을 호출하려면 플레이어 정착지 맵이 필요합니다.");
 
@@ -63,9 +73,16 @@ namespace Lilly.TraderTradeControl
 
             if (!stockCache.IsReadyFor(map.Tile))
             {
-                stockCache.RequestPreparationFor(map.Tile);
-                return Fail("상품 재고를 사전 준비 중입니다. 준비 상태: " + stockCache.StatusText
-                    + " 준비 완료 후 다시 호출하세요.");
+                if (!queueIfStockIsPreparing)
+                    return Fail("자동 호출 시점에 상품 재고 캐시가 준비되지 않았습니다. " + stockCache.StatusText);
+
+                stockCache.QueueSummonWhenReady(map.Tile);
+                string queuedMessage =
+                    "상품 재고를 준비하고 있습니다. 준비가 끝나면 Lilly 상인을 자동으로 호출합니다.";
+                Messages.Message(queuedMessage, MessageTypeDefOf.NeutralEvent, false);
+                TraderActionLog.WriteReport("내 상인 호출 대기", queuedMessage
+                    + "; Status=" + stockCache.StatusText);
+                return true;
             }
 
             string traderName = settings?.ownTraderName?.Trim();

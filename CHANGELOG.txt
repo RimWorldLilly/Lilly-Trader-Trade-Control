@@ -1,4 +1,4 @@
-v1.2.60
+v1.2.62
 - [추가] 전용 상인 상품 재고의 시장 가치 최소/최대 목표 설정을 추가. 은화 재고와 분리하고 실제 생성 Thing의 MarketValue와 스택 수량으로 계산.
 - [추가] 상품 후보에 기존 상인 판매 허용/거부 설정을 적용하고, 가치가 0 이하인 상품은 별도 ThingDef 종류 상한으로 관리.
 - [성능] Root 후보 조사를 틱마다 분할하고, 복사된 숫자/문자열 데이터만 백그라운드에서 계획. Thing 생성 및 PostGeneratedForTrader는 메인 스레드에서 분할 실행.
@@ -10,6 +10,7 @@ v1.2.60
 - [호환성] TraderKindDef.WillTrade가 StockGenerators의 HandlesThingDef를 요구하므로, 실제 재고를 생성하지 않는 Root 상품 등록용 StockGenerator를 XML에 유지.
 - [빌드] Windows/.NET SDK 10 Release 빌드 및 DLL 자동 커밋 성공: run 52766486236, DLL commit 3ad14d1a.
 - [빌드] WillTrade용 등록 StockGenerator 포함 Windows/.NET SDK 10 Release 빌드 및 DLL 자동 커밋 성공: run 52766812782, DLL commit 1856d804.
+- [수정] 재고 준비 중 상인 호출을 거부하지 않고 대기열에 저장. 캐시가 준비되는 틱에 준비된 ThingOwner를 TradeShip으로 인계하며 상인을 자동 호출.
 
 v1.1.52
 - [설정 저장 수정] TraderTradeControlMod.WriteSettings에서 활성 ModSettings 객체의 연결을 확인하고 NormalizeForSave 후 settings.Write()로 직접 기록. 저장 예외는 Player.log에 출력.

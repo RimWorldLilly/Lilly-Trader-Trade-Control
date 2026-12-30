@@ -374,5 +374,16 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 
 - Windows/.NET SDK 10 Release 빌드 성공 및 DLL 자동 커밋: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52766486236 (DLL commit 3ad14d1a972ee12cbee0304f5b69d1a377735cbe).
 - TraderKindDef.WillTrade 호환성 등록용 StockGenerator 추가 후 Windows/.NET SDK 10 Release 빌드 성공 및 DLL 자동 커밋: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52766812782 (DLL commit 1856d804651af96c707c1f63937f353e0187a751).
-- main 누적 커밋 수 60에 맞춰 About.xml modVersion을 1.2.60으로 동기화.
+- main 누적 커밋 수는 구현 커밋 후 About.xml modVersion을 다시 동기화한다.
 - 인게임 성능, 실제 재고 가치/상품 분포, 세이브/로드 캐시 유지, 거래창 표시 검증은 아직 수행하지 않음.
+
+
+## 2026-12-30 준비 완료 시 상인 자동 호출
+
+- [x] 재고 준비 중 호출을 대기 요청으로 등록하고 버튼 핸들러는 즉시 반환.
+- [x] WorldComponentTick에서 캐시 준비 완료를 감지해 지정된 정착지 TradeShip을 자동 생성하고 캐시 상품을 인계.
+- [x] 자동 호출 요청은 실행 직전에 해제해 매 틱 중복 호출 방지.
+- [x] README/AI_WORK_GUIDE/About/CHANGELOG에 대기 호출 동작을 문서화.
+- [ ] 인게임에서 호출 대기 → 캐시 준비 완료 → TradeShip 생성 → 거래창 상품 전체 표시를 검증.
+
+로그 분석: 23:20:33에 38스택의 준비 완료 기록이 있지만, 이후 제공된 구간에는 두 번째 호출 성공 기록이 없다. 23:31 호출은 준비 중으로 거부되었고, 23:32 준비 완료 이후 자동 호출이 없었던 것이 대기열 부재와 일치한다. 23:33 거래창의 6개 품목 기록은 준비 캐시 인계 성공을 의미하지 않는다.

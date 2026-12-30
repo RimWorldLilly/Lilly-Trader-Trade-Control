@@ -58,6 +58,8 @@ namespace Lilly.TraderTradeControl
         private int retryAtTick;
         private string statusText = "상품 재고 준비 대기 중";
         private string lastTransferReport = "No stock has been transferred.";
+        private bool summonWhenReady;
+        private int queuedSummonTileId = -1;
 
         private sealed class CandidateSnapshot
         {
@@ -167,7 +169,13 @@ namespace Lilly.TraderTradeControl
                     return;
             }
 
-            if (cacheReady || requestedTileId < 0)
+            if (cacheReady)
+            {
+                ProcessQueuedSummon();
+                return;
+            }
+
+            if (requestedTileId < 0)
                 return;
 
             int ticks = Find.TickManager?.TicksGame ?? 0;
@@ -181,6 +189,10 @@ namespace Lilly.TraderTradeControl
                 ScanCandidateBatch();
             else if (planEntries != null)
                 GenerateOneDefBatch();
+
+            // A summon requested during stock preparation is fulfilled immediately
+            // after the cache becomes ready. No Thing generation is performed here.
+            ProcessQueuedSummon();
         }
 
         public bool IsReadyFor(PlanetTile tile)
@@ -215,6 +227,55 @@ namespace Lilly.TraderTradeControl
             retryAtTick = 0;
             if (candidateEnumerator == null && planningTask == null && planEntries == null)
                 statusText = "상품 재고 준비 대기 중";
+        }
+
+        public void QueueSummonWhenReady(PlanetTile tile)
+        {
+            requestedTileId = tile.tileId;
+            queuedSummonTileId = tile.tileId;
+            summonWhenReady = true;
+            RequestPreparationFor(tile);
+
+            statusText = "상품 재고 준비 중입니다. 완료되면 상인을 자동 호출합니다.";
+            TraderActionLog.WriteReport("내 상인 호출 대기",
+                "Queued=true; Tile=" + tile.tileId
+                + "; Status=" + StatusText);
+        }
+
+        private void ProcessQueuedSummon()
+        {
+            if (!summonWhenReady || !cacheReady || cachedGoods.Count == 0)
+                return;
+
+            int tileId = queuedSummonTileId;
+            Map map = Find.Maps?.FirstOrDefault(candidate =>
+                candidate != null && candidate.Tile.tileId == tileId);
+            if (map == null)
+            {
+                statusText = "상품 재고 준비 완료. 호출 대상 정착지 맵을 다시 불러오면 자동 호출합니다.";
+                return;
+            }
+
+            if (!map.IsPlayerHome)
+            {
+                summonWhenReady = false;
+                queuedSummonTileId = -1;
+                TraderActionLog.WriteReport("내 상인 자동 호출 취소",
+                    "Queued map is no longer a player-home map. Tile=" + tileId);
+                return;
+            }
+
+            if (!IsReadyFor(map.Tile))
+                return;
+
+            // Clear before calling so errors cannot trigger duplicate ships every tick.
+            summonWhenReady = false;
+            queuedSummonTileId = -1;
+            TraderActionLog.WriteReport("내 상인 자동 호출 시작",
+                "Tile=" + tileId + "; PreparedStacks=" + cachedGoods.Count
+                + "; ActualMarketValue=" + generatedMarketValue.ToString("F0", CultureInfo.InvariantCulture));
+
+            LillyTraderCaller.TryCallPreparedStock(map);
         }
 
         public void RequestRefreshForCurrentMap()

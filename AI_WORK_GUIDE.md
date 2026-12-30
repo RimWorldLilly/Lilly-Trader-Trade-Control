@@ -33,7 +33,7 @@
 - BaseMarketValue가 0 이하인 후보와 실제 Thing.MarketValue가 0 이하로 생성된 상품은 가치 합산에서 제외하고 별도 서로 다른 Def 상한(기본 5종)을 적용한다.
 - 후보 스캔과 Thing 생성은 메인 스레드의 WorldComponentTick에서 여러 틱에 나눈다. 백그라운드 Task는 DefName/float/int 복사 데이터만 받으며 System.Random만 사용한다. DefDatabase, ThingDef, Rand, ThingMaker, Verse 및 Unity API는 백그라운드 작업에서 호출하지 않는다.
 - StockGeneratorUtility, PostGeneratedForTrader, ThingOwner 생성/이동은 메인 스레드에서만 실행한다. 준비된 캐시는 WorldComponent의 저장 가능한 ThingOwner에 보관한다.
-- 상인 호출은 캐시가 준비된 경우에만 실행하며, 호출 경로에서 Root 스캔이나 상품 생성·가격 계획·Task 대기를 수행하지 않는다. 준비 중 호출은 상태를 알리고 거부한다.
+- 상인 호출은 캐시가 준비된 경우에만 실행하며, 호출 경로에서 Root 스캔이나 상품 생성·가격 계획·Task 대기를 수행하지 않는다. 준비 중 호출은 타일별 대기 요청으로 등록하고 즉시 반환한다. WorldComponentTick이 캐시 준비를 완료하면 요청을 한 번만 자동 실행하며, 부분 인계/자동 호출 실패 로그를 남긴다.
 - trader-side aggregate count는 long으로 누산하고 결과가 음수 또는 int 범위 초과면 int.MaxValue로 포화한다.
 
 ## UI 규칙
