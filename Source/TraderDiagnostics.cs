@@ -106,9 +106,7 @@ namespace Lilly.TraderTradeControl
                 ITrader trader = entry.Trader;
                 TraderGroup group = TraderTypeResolver.Resolve(trader);
                 TraderKindDef kind = trader.TraderKind;
-                string sourceMod = kind?.modContentPack == null
-                    ? "(unknown/core)"
-                    : kind.modContentPack.Name + " [" + kind.modContentPack.Identifier + "]";
+                string sourceMod = kind?.modContentPack?.Name ?? "(unknown/core)";
                 string reason;
 
                 if (settings == null || !settings.removeOtherTraders)
@@ -271,8 +269,8 @@ namespace Lilly.TraderTradeControl
             if (entity is TradeShip ship)
                 return ship.GetDirectlyHeldThings();
 
-            if (entity is SettlementBase settlement)
-                return settlement.trader?.GetDirectlyHeldThings();
+            if (entity is Settlement settlement)
+                return NonStackableStockLimitUtility.GetSettlementStockOwner(settlement);
 
             if (entity is IThingHolder holder)
                 return holder.GetDirectlyHeldThings();

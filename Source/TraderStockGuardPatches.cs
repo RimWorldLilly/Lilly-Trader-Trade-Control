@@ -137,6 +137,17 @@ namespace Lilly.TraderTradeControl
             return removed;
         }
 
+        internal static ThingOwner GetSettlementStockOwner(object settlement)
+        {
+            if (settlement == null)
+                return null;
+
+            System.Reflection.FieldInfo trackerField =
+                AccessTools.Field(settlement.GetType(), "trader");
+            IThingHolder tracker = trackerField?.GetValue(settlement) as IThingHolder;
+            return tracker?.GetDirectlyHeldThings();
+        }
+
         internal static Dictionary<ThingDef, int> CountLimitedThings(IEnumerable<Thing> things)
         {
             var counts = new Dictionary<ThingDef, int>();
@@ -302,10 +313,10 @@ namespace Lilly.TraderTradeControl
                     TraderTradeControlSettingsLimit.Current,
                     ship.Goods);
             }
-            else if (trader is SettlementBase settlement)
+            else if (trader is Settlement settlement)
             {
                 NonStackableStockLimitUtility.ClampOwner(
-                    settlement.trader?.GetDirectlyHeldThings(),
+                    NonStackableStockLimitUtility.GetSettlementStockOwner(settlement),
                     TraderTradeControlSettingsLimit.Current);
             }
         }
