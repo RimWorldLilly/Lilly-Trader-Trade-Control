@@ -402,3 +402,6 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [x] 숫자 입력 버퍼를 첫 옵션창 표시 시 로드된 `TraderTradeControlSettings` 값으로 초기화.
 - [x] 내 상인 이름 버퍼도 같은 초기화 시점에 동기화.
 - [ ] 실제 게임 재시작 후 숫자 필드에 저장값이 표시되는지 확인.
+
+
+최종 메타데이터 동기화: main 누적 커밋 68개, About.xml modVersion 1.2.68. DLL 빌드는 직전 소스 변경 커밋에서 성공했으므로 이 문서/메타데이터 전용 커밋은 CI를 건너뛴다.
