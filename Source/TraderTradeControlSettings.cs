@@ -21,9 +21,13 @@ namespace Lilly.TraderTradeControl
         public int maxUnstackableItemsPerDef = 5;
         public int lillyTraderSilverMin = 2000;
         public int lillyTraderSilverMax = 4000;
+        public int lillyTraderStockValueMin = 30000;
+        public int lillyTraderStockValueMax = 60000;
+        public int maxValuelessStockDefs = 5;
 
         // IntRange.RandomInRange uses max + 1 for an inclusive upper bound.
         public const int MaxSafeSilverStock = int.MaxValue - 1;
+        public const int MaxSafeStockMarketValue = 1000000000;
 
         public void NormalizeNumericSettings()
         {
@@ -32,6 +36,11 @@ namespace Lilly.TraderTradeControl
                 System.Math.Min(MaxSafeSilverStock, lillyTraderSilverMin));
             lillyTraderSilverMax = System.Math.Max(lillyTraderSilverMin,
                 System.Math.Min(MaxSafeSilverStock, lillyTraderSilverMax));
+            lillyTraderStockValueMin = System.Math.Max(0,
+                System.Math.Min(MaxSafeStockMarketValue, lillyTraderStockValueMin));
+            lillyTraderStockValueMax = System.Math.Max(lillyTraderStockValueMin,
+                System.Math.Min(MaxSafeStockMarketValue, lillyTraderStockValueMax));
+            maxValuelessStockDefs = System.Math.Max(0, System.Math.Min(20, maxValuelessStockDefs));
         }
 
         public void NormalizeForSave()
@@ -161,6 +170,9 @@ namespace Lilly.TraderTradeControl
             Scribe_Values.Look(ref maxUnstackableItemsPerDef, "maxUnstackableItemsPerDef", 5);
             Scribe_Values.Look(ref lillyTraderSilverMin, "lillyTraderSilverMin", 2000);
             Scribe_Values.Look(ref lillyTraderSilverMax, "lillyTraderSilverMax", 4000);
+            Scribe_Values.Look(ref lillyTraderStockValueMin, "lillyTraderStockValueMin", 30000);
+            Scribe_Values.Look(ref lillyTraderStockValueMax, "lillyTraderStockValueMax", 60000);
+            Scribe_Values.Look(ref maxValuelessStockDefs, "maxValuelessStockDefs", 5);
 
             Scribe_Collections.Look(ref deniedTraderSellDefs, "deniedTraderSellDefs", LookMode.Value);
             Scribe_Collections.Look(ref deniedTraderBuyDefs, "deniedTraderBuyDefs", LookMode.Value);

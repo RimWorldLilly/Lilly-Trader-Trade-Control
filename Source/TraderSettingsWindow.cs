@@ -9,11 +9,14 @@ namespace Lilly.TraderTradeControl
         private static string maxCountBuffer = "5";
         private static string silverMinBuffer = "2000";
         private static string silverMaxBuffer = "4000";
+        private static string stockValueMinBuffer = "30000";
+        private static string stockValueMaxBuffer = "60000";
+        private static string valuelessStockBuffer = "5";
         private static string ownTraderNameBuffer = "Lilly";
         private static bool ownTraderNameBufferInitialized;
 
         private const float PanelGap = 10f;
-        private const float MainPanelHeight = 198f;
+        private const float MainPanelHeight = 390f;
         private const float DiagnosticsPanelHeight = 96f;
 
         internal static void Draw(Rect inRect, TraderTradeControlSettings settings)
@@ -117,15 +120,15 @@ namespace Lilly.TraderTradeControl
 
             Widgets.Label(new Rect(inner.x, y, inner.width, 22f), "거래 및 재고");
             y += 25f;
-
             changed |= DrawToggle(new Rect(inner.x, y, inner.width, 25f),
                 "상인이 모든 품목 구매 가능", ref settings.allowAllItemsPurchasable);
             y += 28f;
 
-            const float countWidth = 78f;
-            Widgets.Label(new Rect(inner.x, y, inner.width - countWidth - 8f, 26f),
+            const float labelWidth = 34f;
+            const float fieldWidth = 70f;
+            Widgets.Label(new Rect(inner.x, y, inner.width - fieldWidth - 8f, 26f),
                 "비스택 품목 최대 생성 개수");
-            Rect countRect = new Rect(inner.xMax - countWidth, y, countWidth, 26f);
+            Rect countRect = new Rect(inner.xMax - fieldWidth, y, fieldWidth, 26f);
             int oldCount = settings.maxUnstackableItemsPerDef;
             Widgets.TextFieldNumeric<int>(countRect, ref settings.maxUnstackableItemsPerDef,
                 ref maxCountBuffer, 0f, int.MaxValue);
@@ -138,16 +141,13 @@ namespace Lilly.TraderTradeControl
 
             int oldSilverMin = settings.lillyTraderSilverMin;
             int oldSilverMax = settings.lillyTraderSilverMax;
-            const float labelWidth = 34f;
-            float fieldWidth = Mathf.Max(52f, (inner.width - labelWidth * 2f - 14f) * 0.5f);
-
+            float pairFieldWidth = Mathf.Max(52f, (inner.width - labelWidth * 2f - 14f) * 0.5f);
             Widgets.Label(new Rect(inner.x, y, inner.width, 20f), "전용 상인 은화");
             y += 20f;
             Widgets.Label(new Rect(inner.x, y, labelWidth, 25f), "최소");
-            Rect silverMinRect = new Rect(inner.x + labelWidth, y, fieldWidth, 25f);
+            Rect silverMinRect = new Rect(inner.x + labelWidth, y, pairFieldWidth, 25f);
             Widgets.TextFieldNumeric<int>(silverMinRect, ref settings.lillyTraderSilverMin,
                 ref silverMinBuffer, 0f, TraderTradeControlSettings.MaxSafeSilverStock);
-
             float maxLabelX = silverMinRect.xMax + 7f;
             Widgets.Label(new Rect(maxLabelX, y, labelWidth, 25f), "최대");
             Rect silverMaxRect = new Rect(maxLabelX + labelWidth, y,
@@ -155,37 +155,95 @@ namespace Lilly.TraderTradeControl
             Widgets.TextFieldNumeric<int>(silverMaxRect, ref settings.lillyTraderSilverMax,
                 ref silverMaxBuffer, 0f, TraderTradeControlSettings.MaxSafeSilverStock);
 
-            int enteredMin = settings.lillyTraderSilverMin;
-            int enteredMax = settings.lillyTraderSilverMax;
+            int enteredSilverMin = settings.lillyTraderSilverMin;
+            int enteredSilverMax = settings.lillyTraderSilverMax;
             settings.NormalizeNumericSettings();
-            if (settings.lillyTraderSilverMin != enteredMin)
+            if (settings.lillyTraderSilverMin != enteredSilverMin)
                 silverMinBuffer = settings.lillyTraderSilverMin.ToString();
-            if (settings.lillyTraderSilverMax != enteredMax)
+            if (settings.lillyTraderSilverMax != enteredSilverMax)
                 silverMaxBuffer = settings.lillyTraderSilverMax.ToString();
             if (settings.lillyTraderSilverMin != oldSilverMin ||
                 settings.lillyTraderSilverMax != oldSilverMax)
                 changed = true;
-
             TooltipHandler.TipRegion(silverMinRect, "전용 Lilly 상인의 최소 은화 수량입니다.");
-            TooltipHandler.TipRegion(silverMaxRect,
-                "전용 Lilly 상인의 최대 은화 수량입니다. int.MaxValue보다 1 작은 값까지 입력할 수 있습니다.");
+            TooltipHandler.TipRegion(silverMaxRect, "전용 Lilly 상인의 최대 은화 수량입니다.");
             y += 28f;
+
+            int oldStockMin = settings.lillyTraderStockValueMin;
+            int oldStockMax = settings.lillyTraderStockValueMax;
+            Widgets.Label(new Rect(inner.x, y, inner.width, 20f), "전용 상인 상품 재고 가치");
+            y += 20f;
+            Widgets.Label(new Rect(inner.x, y, labelWidth, 25f), "최소");
+            Rect stockMinRect = new Rect(inner.x + labelWidth, y, pairFieldWidth, 25f);
+            Widgets.TextFieldNumeric<int>(stockMinRect, ref settings.lillyTraderStockValueMin,
+                ref stockValueMinBuffer, 0f, TraderTradeControlSettings.MaxSafeStockMarketValue);
+            maxLabelX = stockMinRect.xMax + 7f;
+            Widgets.Label(new Rect(maxLabelX, y, labelWidth, 25f), "최대");
+            Rect stockMaxRect = new Rect(maxLabelX + labelWidth, y,
+                Mathf.Max(52f, inner.xMax - maxLabelX - labelWidth), 25f);
+            Widgets.TextFieldNumeric<int>(stockMaxRect, ref settings.lillyTraderStockValueMax,
+                ref stockValueMaxBuffer, 0f, TraderTradeControlSettings.MaxSafeStockMarketValue);
+
+            int enteredStockMin = settings.lillyTraderStockValueMin;
+            int enteredStockMax = settings.lillyTraderStockValueMax;
+            settings.NormalizeNumericSettings();
+            if (settings.lillyTraderStockValueMin != enteredStockMin)
+                stockValueMinBuffer = settings.lillyTraderStockValueMin.ToString();
+            if (settings.lillyTraderStockValueMax != enteredStockMax)
+                stockValueMaxBuffer = settings.lillyTraderStockValueMax.ToString();
+            if (settings.lillyTraderStockValueMin != oldStockMin ||
+                settings.lillyTraderStockValueMax != oldStockMax)
+                changed = true;
+            TooltipHandler.TipRegion(stockMinRect,
+                "은화와 별도로 생성할 상품의 최소 총 시장 가치입니다. 실제 생성된 Thing.MarketValue로 검사합니다.");
+            TooltipHandler.TipRegion(stockMaxRect,
+                "상품 재고의 최대 목표 시장 가치입니다. 실제 재고는 목표값의 110%를 넘지 않도록 제한합니다.");
+            y += 28f;
+
+            Widgets.Label(new Rect(inner.x, y, inner.width - fieldWidth - 8f, 26f),
+                "가치 없는 상품 종류 상한");
+            Rect valuelessRect = new Rect(inner.xMax - fieldWidth, y, fieldWidth, 26f);
+            int oldValueless = settings.maxValuelessStockDefs;
+            Widgets.TextFieldNumeric<int>(valuelessRect, ref settings.maxValuelessStockDefs,
+                ref valuelessStockBuffer, 0f, 20f);
+            settings.NormalizeNumericSettings();
+            if (settings.maxValuelessStockDefs != oldValueless)
+            {
+                valuelessStockBuffer = settings.maxValuelessStockDefs.ToString();
+                changed = true;
+            }
+            TooltipHandler.TipRegion(valuelessRect,
+                "시장 가치가 0 이하인 서로 다른 ThingDef의 최대 종류 수입니다. 가치 합계에는 포함하지 않습니다. 0은 생성하지 않습니다.");
+            y += 29f;
 
             float buttonGap = 7f;
             float buttonWidth = (inner.width - buttonGap) * 0.5f;
             Rect callRect = new Rect(inner.x, y, buttonWidth, 29f);
             Rect manageRect = new Rect(callRect.xMax + buttonGap, y, buttonWidth, 29f);
-
             if (Widgets.ButtonText(callRect, "내 상인 호출"))
                 LillyTraderCaller.TryCallFromSettings();
             TooltipHandler.TipRegion(callRect,
-                "이 모드가 정의한 Lilly 전용 궤도 상인만 호출합니다. 작동 중인 통신 단말기와 궤도 무역 비콘이 필요합니다.");
-
+                "사전 준비가 끝난 상품 재고와 설정된 은화를 가진 Lilly 전용 궤도 상인을 호출합니다. 준비 중에는 호출을 거부합니다.");
             if (Widgets.ButtonText(manageRect, "거래 품목 관리"))
             {
                 TraderActionLog.RecordButton("거래 품목 관리");
                 Find.WindowStack.Add(new TradeItemsWindow(settings));
             }
+            y += 34f;
+
+            LillyTraderStockCacheWorldComponent stockCache =
+                Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>();
+            Rect statusRect = new Rect(inner.x, y, inner.width, 28f);
+            Widgets.Label(statusRect, stockCache?.StatusText ?? "월드 로드 후 상품 재고를 준비합니다.");
+            TooltipHandler.TipRegion(statusRect,
+                "후보 조사는 틱마다 분할합니다. 순수 데이터만 백그라운드에서 계획하며 Thing 생성과 후처리는 메인 스레드에서 분할 실행합니다.");
+            y += 29f;
+
+            Rect refreshRect = new Rect(inner.x, y, 124f, 25f);
+            if (Widgets.ButtonText(refreshRect, "재고 다시 준비"))
+                stockCache?.RequestRefreshForCurrentMap();
+            TooltipHandler.TipRegion(refreshRect,
+                "현재 플레이어 정착지의 상품 재고 캐시를 폐기하고 새 목표 가치로 다시 준비합니다.");
         }
 
         private static void DrawDiagnosticsPanel(Rect rect)

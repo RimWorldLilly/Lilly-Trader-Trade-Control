@@ -28,7 +28,12 @@
 - 기타 상인 제거는 이름이 Own으로 일치하지 않고 방문객/캐러밴/궤도/정착지에 해당하지 않는 미분류 ITrader만 대상으로 한다. 물리 제거 함수는 trader/entity 양쪽의 Pawn, Caravan, TradeShip, Settlement를 마지막 단계에서 재검사해 삭제 경로를 차단한다.
 - 구매 목록의 기본 선택 상태는 vanilla Tradeability.PlayerCanSell()을 반영한다. 명시적 허용/거부 예외는 DefName으로 저장한다.
 - 비스택 품목 상한은 ThingDef별로 적용한다. 기본값 5, 0은 생성 금지.
-- 가격 기반 수량 계산에서 시장 가치가 양수가 아니고 명시적 수량 범위도 없으면 가격으로 수량을 산출하지 않는다.
+- 전용 Lilly 상인의 상품 재고는 LillyTraderStockCacheWorldComponent가 준비한다. 기존 deniedTraderSellDefs 목록을 후보 필터로 그대로 사용하며, 별도 판매 목록을 만들지 않는다.
+- 상품 총가치 목표는 별도 최소/최대 설정(기본 30,000~60,000)이며 Silver는 합산하지 않는다. 각 생성 Thing의 MarketValue × stackCount를 계산하고 110% 초과를 방지한다.
+- BaseMarketValue가 0 이하인 후보와 실제 Thing.MarketValue가 0 이하로 생성된 상품은 가치 합산에서 제외하고 별도 서로 다른 Def 상한(기본 5종)을 적용한다.
+- 후보 스캔과 Thing 생성은 메인 스레드의 WorldComponentTick에서 여러 틱에 나눈다. 백그라운드 Task는 DefName/float/int 복사 데이터만 받으며 System.Random만 사용한다. DefDatabase, ThingDef, Rand, ThingMaker, Verse 및 Unity API는 백그라운드 작업에서 호출하지 않는다.
+- StockGeneratorUtility, PostGeneratedForTrader, ThingOwner 생성/이동은 메인 스레드에서만 실행한다. 준비된 캐시는 WorldComponent의 저장 가능한 ThingOwner에 보관한다.
+- 상인 호출은 캐시가 준비된 경우에만 실행하며, 호출 경로에서 Root 스캔이나 상품 생성·가격 계획·Task 대기를 수행하지 않는다. 준비 중 호출은 상태를 알리고 거부한다.
 - trader-side aggregate count는 long으로 누산하고 결과가 음수 또는 int 범위 초과면 int.MaxValue로 포화한다.
 
 ## UI 규칙
@@ -47,7 +52,7 @@
 - 전체 보기에서 개별 항목 체크가 바뀌면 전체 목록을 재생성하지 않는다. 거래 상태 필터가 활성화된 경우에만 결과 목록을 갱신한다.
 - 사용자 실행 진단 결과와 버튼 실행 기록은 `Config/LillyTraderTradeControl/ButtonActions.log`에 기록하고 일반 런타임/오류 로그는 Player.log를 사용한다.
 - 설정 변경은 `TraderTradeControlMod.WriteSettings()`에서 활성 `TraderTradeControlSettings.Mod` 연결을 검증한 뒤 `settings.NormalizeForSave()` 및 `settings.Write()`로 즉시 저장한다. 품목 관리 창의 개별/일괄 편집 직후와 `PostClose()`에서도 저장한다. 저장 예외는 Player.log에 기록하며 조용히 무시하지 않는다.
-- 전용 TraderKindDef 재고는 사용자 정의 `StockGenerator_LillyRootCategory`가 `Root.DescendantThingDefs`에서 `TraderCanSell()` 및 `maxTechLevelGenerate` 조건을 만족하는 ThingDef를 중복 없이 선택해 생성한다. 바닐라 `StockGenerator_Category.GenerateThings` 구현에 대한 제3자 패치 영향을 피하되, `StockGeneratorUtility.TryMakeForStock`과 바닐라 TraderStock의 `PostGeneratedForTrader` 처리는 유지한다. Silver는 별도 SingleDef 생성기에서만 만든다. 호출 성공 여부는 Silver가 아니라 은화 외 판매 품목 수로 판정한다.
+- 전용 TraderKindDef는 XML에서 Silver만 바닐라 StockGenerator로 생성한다. 상품은 LillyTraderStockCacheWorldComponent가 기존 판매 허용 설정과 Root/기술 수준 조건을 이용해 준비한다. 바닐라 TraderStock pipeline을 통하지 않는 상품은 메인 스레드에서 StockGeneratorUtility.TryMakeForStock 및 Thing.PostGeneratedForTrader를 직접 수행한다. 상인 호출 시에는 준비된 ThingOwner만 TradeShip으로 이전한다.
 - 창을 닫았다 다시 열거나 검색/필터를 변경해도 선택 데이터는 ModSettings의 DefName 예외 목록에서 유지한다.
 
 ## 코드 책임
@@ -61,7 +66,7 @@
 | TradeFilterManager.cs | 방향별 거래 허용 판단 |
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
 | TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |
-| StockGenerator_LillyRootCategory.cs | Root 카테고리 전용 판매 재고 생성 및 생성 단계 진단 |
+| LillyTraderStockCacheWorldComponent.cs | Root 후보 분할 스캔, 순수 데이터 백그라운드 계획, 메인 스레드 분할 생성, 저장 가능한 재고 캐시 및 TradeShip 인계 |
 | OverflowGuardPatches.cs | trader-side 집계 수량 오버플로우 방어 |
 | TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃, Own 식별 이름, 제거 및 호출 버튼 |
 | Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 전용 궤도 TraderKindDef 및 Root 전체 ThingCategory 계층 재고 생성기 |

@@ -56,6 +56,18 @@ namespace Lilly.TraderTradeControl
                 settings?.lillyTraderSilverMin ?? 2000,
                 settings?.lillyTraderSilverMax ?? 4000);
 
+            LillyTraderStockCacheWorldComponent stockCache =
+                Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>();
+            if (stockCache == null)
+                return Fail("전용 상인 재고 준비 시스템을 찾지 못했습니다.");
+
+            if (!stockCache.IsReadyFor(map.Tile))
+            {
+                stockCache.RequestPreparationFor(map.Tile);
+                return Fail("상품 재고를 사전 준비 중입니다. 준비 상태: " + stockCache.StatusText
+                    + " 준비 완료 후 다시 호출하세요.");
+            }
+
             string traderName = settings?.ownTraderName?.Trim();
             if (string.IsNullOrEmpty(traderName))
                 traderName = DefaultTraderName;
@@ -74,6 +86,12 @@ namespace Lilly.TraderTradeControl
                 map.passingShipManager.AddShip(newShip);
                 newShip.GenerateThings();
 
+                if (!stockCache.TryTransferPreparedStock(newShip, map.Tile, out string stockCacheReport))
+                {
+                    newShip.Depart();
+                    return Fail("준비된 상품 재고를 상인에게 전달하지 못했습니다. " + stockCache.StatusText);
+                }
+
                 List<Thing> generatedGoods = newShip.Goods.Where(thing => thing != null).ToList();
                 List<Thing> generatedSellGoods = generatedGoods
                     .Where(thing => thing.def != ThingDefOf.Silver)
@@ -82,36 +100,14 @@ namespace Lilly.TraderTradeControl
                     .Where(thing => thing.def == ThingDefOf.Silver)
                     .Sum(thing => thing.stackCount);
 
-                ThingCategoryDef rootCategory = ThingCategoryDefOf.Root;
-                ThingCategoryDef legacyItemsCategory =
-                    DefDatabase<ThingCategoryDef>.GetNamedSilentFail("Items");
-                List<ThingDef> rootDescendants = rootCategory?.DescendantThingDefs?
-                    .Where(def => def != null).Distinct().ToList() ?? new List<ThingDef>();
-                List<ThingDef> oldItemsDescendants = legacyItemsCategory?.DescendantThingDefs?
-                    .Where(def => def != null).Distinct().ToList() ?? new List<ThingDef>();
-                int rootTraderSellCandidates = rootDescendants.Count(def =>
-                    def != ThingDefOf.Silver && def.tradeability.TraderCanSell());
-                int rootWithinTechLimitCandidates = rootDescendants.Count(def =>
-                    def != ThingDefOf.Silver && def.tradeability.TraderCanSell()
-                    && def.techLevel <= TechLevel.Archotech);
-                int oldItemsTraderSellCandidates = oldItemsDescendants.Count(def =>
-                    def != ThingDefOf.Silver && def.tradeability.TraderCanSell());
-                int sellGoodsAllowedBySettings = generatedSellGoods.Count(thing =>
-                    TradeFilterManager.CanTraderSell(newShip, thing.def));
-
                 string generationReport = "TraderKindDef=" + traderKind.defName
                     + "; StockGenerators=" + (traderKind.stockGenerators?.Count ?? 0)
-                    + "; StockCategory=Root"
-                    + "; RootDescendantThingDefs=" + rootDescendants.Count
-                    + "; RootTraderSellCandidates=" + rootTraderSellCandidates
-                    + "; RootWithinTechLimitCandidates=" + rootWithinTechLimitCandidates
-                    + "; PreviousItemsCategoryTraderSellCandidates=" + oldItemsTraderSellCandidates
+                    + "; StockSource=PreparedStockCache"
                     + "; NonStackableLimit=" + TraderTradeControlSettingsLimit.Current
                     + "; TotalGoods=" + generatedGoods.Count
                     + "; SellGoods=" + generatedSellGoods.Count
-                    + "; SellGoodsAllowedBySettings=" + sellGoodsAllowedBySettings
-                    + "; SellGoodsBlockedBySettings=" + (generatedSellGoods.Count - sellGoodsAllowedBySettings)
                     + "; Silver=" + generatedSilver
+                    + "; " + stockCacheReport
                     + "; SellGoodsDefs=" + string.Join(", ", generatedSellGoods
                         .Select(thing => thing.def?.defName)
                         .Where(name => !string.IsNullOrEmpty(name))

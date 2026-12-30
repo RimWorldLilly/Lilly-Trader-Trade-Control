@@ -1,0 +1,857 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using RimWorld;
+using RimWorld.Planet;
+using Verse;
+
+namespace Lilly.TraderTradeControl
+{
+    /// <summary>
+    /// Prepares merchandise progressively before the dedicated trader is summoned.
+    /// A worker thread sees only copied primitive data. Verse objects are generated
+    /// and post-processed in bounded batches on the game thread.
+    /// </summary>
+    public sealed class LillyTraderStockCacheWorldComponent : WorldComponent, IThingHolder
+    {
+        private const int CandidateDefsPerTick = 160;
+        private const int MinValuedDefCount = 25;
+        private const int MaxValuedDefCount = 40;
+        private const int MaxStackableUnitsPerDef = 1500;
+        private const int MaxGeneratedThingStacks = 500;
+        private const int RetryDelayTicks = 2500;
+        private const double MaximumOvershootRatio = 1.10d;
+        private static int nextRandomSeed;
+
+        private ThingOwner<Thing> cachedGoods;
+        private bool cacheReady;
+        private int cachedTileId = -1;
+        private int requestedTileId = -1;
+        private string cachedSettingsSignature;
+        private string observedSettingsSignature;
+        private int nextSignatureCheckTick = -1;
+
+        private IEnumerator<ThingDef> candidateEnumerator;
+        private readonly List<CandidateSnapshot> candidateSnapshots = new List<CandidateSnapshot>();
+        private readonly HashSet<string> candidateDefNames = new HashSet<string>(StringComparer.Ordinal);
+        private SettingsSnapshot scanSettings;
+        private string scanSettingsSignature;
+        private int scanTileId = -1;
+        private int scannedDefCount;
+        private int eligibleValuedDefCount;
+        private int eligibleValuelessDefCount;
+
+        private Task<StockPlan> planningTask;
+        private bool discardPlanningTask;
+        private List<StockPlanEntry> planEntries;
+        private int planIndex;
+        private HashSet<string> actualValuelessDefNames;
+        private double targetMarketValue;
+        private double generatedMarketValue;
+        private int generatedDefCount;
+        private int generatedStackCount;
+        private int retryAtTick;
+        private string statusText = "상품 재고 준비 대기 중";
+        private string lastTransferReport = "No stock has been transferred.";
+
+        private sealed class CandidateSnapshot
+        {
+            public string DefName;
+            public float BaseMarketValue;
+            public int StackLimit;
+        }
+
+        private sealed class SettingsSnapshot
+        {
+            public int MinimumValue;
+            public int MaximumValue;
+            public int MaxNonStackablePerDef;
+            public int MaxValuelessDefs;
+        }
+
+        private sealed class StockPlan
+        {
+            public int TargetValue;
+            public int EligibleValuedDefs;
+            public int EligibleValuelessDefs;
+            public List<StockPlanEntry> Entries = new List<StockPlanEntry>();
+        }
+
+        private sealed class StockPlanEntry
+        {
+            public string DefName;
+            public int Count;
+            public bool CandidateWasValueless;
+        }
+
+        public LillyTraderStockCacheWorldComponent(World world) : base(world)
+        {
+            cachedGoods = new ThingOwner<Thing>(this);
+        }
+
+        public IThingHolder ParentHolder => world;
+
+        public ThingOwner GetDirectlyHeldThings()
+        {
+            EnsureOwner();
+            return cachedGoods;
+        }
+
+        public void GetChildHolders(List<IThingHolder> outChildren)
+        {
+            EnsureOwner();
+            if (outChildren == null)
+                return;
+
+            foreach (Thing thing in cachedGoods)
+                if (thing is IThingHolder holder)
+                    outChildren.Add(holder);
+        }
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Deep.Look(ref cachedGoods, "cachedGoods", this);
+            Scribe_Values.Look(ref cacheReady, "cacheReady", false);
+            Scribe_Values.Look(ref cachedTileId, "cachedTileId", -1);
+            Scribe_Values.Look(ref cachedSettingsSignature, "cachedSettingsSignature");
+            Scribe_Values.Look(ref targetMarketValue, "targetMarketValue", 0d);
+            Scribe_Values.Look(ref generatedMarketValue, "generatedMarketValue", 0d);
+            Scribe_Values.Look(ref generatedDefCount, "generatedDefCount", 0);
+            Scribe_Values.Look(ref generatedStackCount, "generatedStackCount", 0);
+            EnsureOwner();
+
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                ResetTransientWork();
+                observedSettingsSignature = null;
+                nextSignatureCheckTick = -1;
+                if (!cacheReady)
+                    cachedGoods.ClearAndDestroyContents(DestroyMode.Vanish);
+                else if (cachedGoods.Count == 0)
+                    cacheReady = false;
+            }
+        }
+
+        public override void FinalizeInit(bool fromLoad)
+        {
+            base.FinalizeInit(fromLoad);
+            // WorldComponentTick chooses a home-map tile and starts preparation.
+        }
+
+        public override void WorldComponentTick()
+        {
+            base.WorldComponentTick();
+            if (Current.ProgramState != ProgramState.Playing)
+                return;
+
+            EnsureOwner();
+            CheckSettingsSignature();
+
+            if (requestedTileId < 0 && !cacheReady)
+            {
+                Map homeMap = GetDefaultPlayerHomeMap();
+                if (homeMap != null)
+                    requestedTileId = homeMap.Tile.tileId;
+            }
+
+            if (planningTask != null)
+            {
+                PollPlanningTask();
+                if (planningTask != null)
+                    return;
+            }
+
+            if (cacheReady || requestedTileId < 0)
+                return;
+
+            int ticks = Find.TickManager?.TicksGame ?? 0;
+            if (ticks < retryAtTick)
+                return;
+
+            if (candidateEnumerator == null && planEntries == null)
+                StartCandidateScan();
+
+            if (candidateEnumerator != null)
+                ScanCandidateBatch();
+            else if (planEntries != null)
+                GenerateOneDefBatch();
+        }
+
+        public bool IsReadyFor(PlanetTile tile)
+        {
+            EnsureOwner();
+            CheckSettingsSignature(force: true);
+            return cacheReady
+                && cachedGoods.Count > 0
+                && cachedTileId == tile.tileId
+                && string.Equals(cachedSettingsSignature, BuildCurrentSettingsSignature(),
+                    StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Starts or redirects preparation without generating Things or waiting.
+        /// Safe to call from a button handler.
+        /// </summary>
+        public void RequestPreparationFor(PlanetTile tile)
+        {
+            EnsureOwner();
+            CheckSettingsSignature(force: true);
+            if (IsReadyFor(tile))
+                return;
+
+            if (requestedTileId != tile.tileId || (cacheReady && cachedTileId != tile.tileId))
+            {
+                requestedTileId = tile.tileId;
+                InvalidateCache("상인 재고 준비 대상 변경");
+            }
+
+            requestedTileId = tile.tileId;
+            retryAtTick = 0;
+            if (candidateEnumerator == null && planningTask == null && planEntries == null)
+                statusText = "상품 재고 준비 대기 중";
+        }
+
+        public void RequestRefreshForCurrentMap()
+        {
+            Map map = GetDefaultPlayerHomeMap();
+            if (map == null)
+            {
+                statusText = "재고를 준비할 플레이어 정착지가 없습니다.";
+                return;
+            }
+
+            requestedTileId = map.Tile.tileId;
+            InvalidateCache("사용자 재고 재생성 요청");
+            retryAtTick = 0;
+        }
+
+        public void NotifySettingsChanged()
+        {
+            CheckSettingsSignature(force: true);
+        }
+
+        public bool TryTransferPreparedStock(TradeShip ship, PlanetTile tile, out string report)
+        {
+            report = null;
+            if (ship == null || !IsReadyFor(tile))
+            {
+                report = "Prepared stock is not ready for tile " + tile.tileId + ". " + StatusText;
+                return false;
+            }
+
+            int stacksBefore = cachedGoods.Count;
+            double valueBefore = generatedMarketValue;
+            double targetBefore = targetMarketValue;
+            ThingOwner destination = ship.GetDirectlyHeldThings();
+
+            // This transfers already-created Things only. No scan, plan, or generation.
+            cachedGoods.TryTransferAllToContainer(destination, true);
+            if (cachedGoods.Count != 0)
+            {
+                report = "Stock transfer incomplete. Remaining cached stacks=" + cachedGoods.Count;
+                statusText = "재고 인계 실패: 캐시가 일부 남아 있습니다.";
+                return false;
+            }
+
+            report = "PreparedStockStacks=" + stacksBefore
+                + "; TargetMarketValue=" + targetBefore.ToString("F0", CultureInfo.InvariantCulture)
+                + "; ActualMarketValue=" + valueBefore.ToString("F0", CultureInfo.InvariantCulture)
+                + "; GeneratedDefs=" + generatedDefCount
+                + "; GeneratedStacks=" + generatedStackCount
+                + "; ValuelessDefs=" + (actualValuelessDefNames?.Count ?? 0);
+            lastTransferReport = report;
+
+            cacheReady = false;
+            cachedTileId = -1;
+            cachedSettingsSignature = null;
+            requestedTileId = tile.tileId;
+            statusText = "상품 재고 인계 완료. 다음 재고를 준비합니다.";
+            ResetTransientWork();
+            return true;
+        }
+
+        public string StatusText
+        {
+            get
+            {
+                if (cacheReady)
+                    return "상품 재고 준비 완료: " + cachedGoods.Count
+                        + "스택, 실제 가치 " + generatedMarketValue.ToString("N0")
+                        + " / 목표 " + targetMarketValue.ToString("N0");
+                return statusText ?? "상품 재고 준비 대기 중";
+            }
+        }
+
+        public string LastTransferReport => lastTransferReport ?? string.Empty;
+
+        private void EnsureOwner()
+        {
+            if (cachedGoods == null)
+                cachedGoods = new ThingOwner<Thing>(this);
+        }
+
+        private static Map GetDefaultPlayerHomeMap()
+        {
+            Map current = Find.CurrentMap;
+            if (current != null && current.IsPlayerHome)
+                return current;
+            return Find.AnyPlayerHomeMap;
+        }
+
+        private void CheckSettingsSignature(bool force = false)
+        {
+            int ticks = Find.TickManager?.TicksGame ?? 0;
+            if (!force && nextSignatureCheckTick >= 0 && ticks < nextSignatureCheckTick)
+                return;
+            nextSignatureCheckTick = ticks + 120;
+
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null)
+                return;
+
+            string current = BuildSettingsSignature(settings);
+            if (string.Equals(current, observedSettingsSignature, StringComparison.Ordinal))
+                return;
+
+            observedSettingsSignature = current;
+            if (!string.Equals(current, cachedSettingsSignature, StringComparison.Ordinal))
+                InvalidateCache("재고 관련 설정 변경");
+        }
+
+        private static string BuildCurrentSettingsSignature()
+        {
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            return settings == null ? string.Empty : BuildSettingsSignature(settings);
+        }
+
+        private static string BuildSettingsSignature(TraderTradeControlSettings settings)
+        {
+            settings.NormalizeNumericSettings();
+            string denied = string.Join(",", (settings.deniedTraderSellDefs ?? new List<string>())
+                .Where(name => !string.IsNullOrEmpty(name))
+                .Distinct(StringComparer.Ordinal)
+                .OrderBy(name => name, StringComparer.Ordinal));
+            return settings.lillyTraderStockValueMin + "|"
+                + settings.lillyTraderStockValueMax + "|"
+                + settings.maxUnstackableItemsPerDef + "|"
+                + settings.maxValuelessStockDefs + "|"
+                + denied;
+        }
+
+        private void InvalidateCache(string reason)
+        {
+            EnsureOwner();
+            cacheReady = false;
+            cachedTileId = -1;
+            cachedSettingsSignature = null;
+            cachedGoods.ClearAndDestroyContents(DestroyMode.Vanish);
+            if (planningTask != null)
+                discardPlanningTask = true;
+            else
+                ResetTransientWork();
+            statusText = "상품 재고 갱신 대기 중: " + reason;
+        }
+
+        private void ResetTransientWork()
+        {
+            candidateEnumerator?.Dispose();
+            candidateEnumerator = null;
+            candidateSnapshots.Clear();
+            candidateDefNames.Clear();
+            scanSettings = null;
+            scanSettingsSignature = null;
+            scanTileId = -1;
+            scannedDefCount = 0;
+            eligibleValuedDefCount = 0;
+            eligibleValuelessDefCount = 0;
+            planEntries = null;
+            planIndex = 0;
+            actualValuelessDefNames = null;
+            if (planningTask == null)
+                discardPlanningTask = false;
+        }
+
+        private void StartCandidateScan()
+        {
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null)
+            {
+                statusText = "모드 설정을 불러오지 못했습니다.";
+                return;
+            }
+
+            settings.NormalizeNumericSettings();
+            if (requestedTileId < 0)
+            {
+                Map map = GetDefaultPlayerHomeMap();
+                if (map == null)
+                {
+                    statusText = "상품 재고를 준비할 플레이어 정착지가 없습니다.";
+                    return;
+                }
+                requestedTileId = map.Tile.tileId;
+            }
+
+            scanSettings = new SettingsSnapshot
+            {
+                MinimumValue = settings.lillyTraderStockValueMin,
+                MaximumValue = settings.lillyTraderStockValueMax,
+                MaxNonStackablePerDef = settings.maxUnstackableItemsPerDef,
+                MaxValuelessDefs = settings.maxValuelessStockDefs
+            };
+            scanSettingsSignature = BuildSettingsSignature(settings);
+            scanTileId = requestedTileId;
+            candidateSnapshots.Clear();
+            candidateDefNames.Clear();
+            scannedDefCount = 0;
+            eligibleValuedDefCount = 0;
+            eligibleValuelessDefCount = 0;
+            candidateEnumerator = ThingCategoryDefOf.Root.DescendantThingDefs.GetEnumerator();
+            statusText = "판매 가능 상품 후보 조사 중...";
+        }
+
+        private void ScanCandidateBatch()
+        {
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null)
+                return;
+
+            try
+            {
+                int processed = 0;
+                bool finished = false;
+                while (processed < CandidateDefsPerTick)
+                {
+                    if (!candidateEnumerator.MoveNext())
+                    {
+                        finished = true;
+                        break;
+                    }
+                    AddCandidateSnapshot(candidateEnumerator.Current, settings);
+                    processed++;
+                }
+
+                if (finished)
+                    StartBackgroundPlanning();
+                else
+                    statusText = "판매 가능 상품 후보 조사 중... " + candidateSnapshots.Count;
+            }
+            catch (Exception exception)
+            {
+                MyLog.Error("Failed while scanning Lilly trader stock candidates.");
+                MyLog.Error(exception);
+                FailPreparation("상품 후보 조사 실패: " + exception.GetType().Name);
+            }
+        }
+
+        private void AddCandidateSnapshot(ThingDef def, TraderTradeControlSettings settings)
+        {
+            if (def == null || def == ThingDefOf.Silver || !candidateDefNames.Add(def.defName))
+                return;
+
+            scannedDefCount++;
+            if (!def.tradeability.TraderCanSell()
+                || def.techLevel > TechLevel.Archotech
+                || !settings.IsTraderSellAllowed(def))
+                return;
+
+            float baseValue = def.BaseMarketValue;
+            if (float.IsNaN(baseValue) || float.IsInfinity(baseValue))
+                baseValue = 0f;
+
+            candidateSnapshots.Add(new CandidateSnapshot
+            {
+                DefName = def.defName,
+                BaseMarketValue = baseValue,
+                StackLimit = Math.Max(1, def.stackLimit)
+            });
+
+            if (baseValue > 0f)
+                eligibleValuedDefCount++;
+            else
+                eligibleValuelessDefCount++;
+        }
+
+        private void StartBackgroundPlanning()
+        {
+            candidateEnumerator?.Dispose();
+            candidateEnumerator = null;
+
+            List<CandidateSnapshot> copiedCandidates = candidateSnapshots
+                .Select(candidate => new CandidateSnapshot
+                {
+                    DefName = candidate.DefName,
+                    BaseMarketValue = candidate.BaseMarketValue,
+                    StackLimit = candidate.StackLimit
+                })
+                .ToList();
+
+            SettingsSnapshot copiedSettings = new SettingsSnapshot
+            {
+                MinimumValue = scanSettings.MinimumValue,
+                MaximumValue = scanSettings.MaximumValue,
+                MaxNonStackablePerDef = scanSettings.MaxNonStackablePerDef,
+                MaxValuelessDefs = scanSettings.MaxValuelessDefs
+            };
+            int seed = Environment.TickCount ^ Interlocked.Increment(ref nextRandomSeed);
+            statusText = "상품 종류와 목표 가치를 백그라운드에서 계산 중...";
+            planningTask = Task.Run(() => BuildStockPlan(copiedCandidates, copiedSettings, seed));
+        }
+
+        private void PollPlanningTask()
+        {
+            if (planningTask == null || !planningTask.IsCompleted)
+                return;
+
+            Task<StockPlan> completed = planningTask;
+            planningTask = null;
+
+            if (discardPlanningTask)
+            {
+                discardPlanningTask = false;
+                ResetTransientWork();
+                retryAtTick = 0;
+                return;
+            }
+
+            try
+            {
+                StockPlan plan = completed.GetAwaiter().GetResult();
+                if (plan == null || plan.Entries.Count == 0)
+                {
+                    FailPreparation("판매 허용 목록에서 생성 가능한 상품을 찾지 못했습니다.");
+                    return;
+                }
+
+                if (scanTileId != requestedTileId ||
+                    !string.Equals(scanSettingsSignature, BuildCurrentSettingsSignature(),
+                        StringComparison.Ordinal))
+                {
+                    ResetTransientWork();
+                    retryAtTick = 0;
+                    return;
+                }
+
+                targetMarketValue = plan.TargetValue;
+                generatedMarketValue = 0d;
+                generatedDefCount = 0;
+                generatedStackCount = 0;
+                actualValuelessDefNames = new HashSet<string>(StringComparer.Ordinal);
+                planEntries = plan.Entries;
+                planIndex = 0;
+
+                TraderActionLog.WriteReport("Lilly 상품 재고 계획",
+                    "TargetMarketValue=" + targetMarketValue.ToString("F0", CultureInfo.InvariantCulture)
+                    + "; CandidateDefs=" + candidateSnapshots.Count
+                    + "; ValuedCandidates=" + plan.EligibleValuedDefs
+                    + "; ValuelessCandidates=" + plan.EligibleValuelessDefs
+                    + "; PlannedDefs=" + planEntries.Count
+                    + "; PlannedValuelessDefs=" + planEntries.Count(entry => entry.CandidateWasValueless)
+                    + "; Plan=" + string.Join(", ", planEntries.Select(entry =>
+                        entry.DefName + " x" + entry.Count).Take(45)));
+                statusText = "상품 생성 중... 0 / " + planEntries.Count;
+            }
+            catch (Exception exception)
+            {
+                MyLog.Error("Background Lilly trader stock planning failed.");
+                MyLog.Error(exception);
+                FailPreparation("상품 재고 계획 실패: " + exception.GetType().Name);
+            }
+        }
+
+        private static StockPlan BuildStockPlan(
+            List<CandidateSnapshot> candidates, SettingsSnapshot settings, int seed)
+        {
+            // Worker thread: copied strings/numbers and System.Random only.
+            var random = new Random(seed);
+            int minimum = Math.Max(0, settings.MinimumValue);
+            int maximum = Math.Max(minimum, settings.MaximumValue);
+            long target = minimum == maximum
+                ? minimum
+                : random.NextInt64(minimum, (long)maximum + 1L);
+
+            List<CandidateSnapshot> valued = candidates
+                .Where(candidate => candidate.BaseMarketValue > 0f).ToList();
+            List<CandidateSnapshot> valueless = candidates
+                .Where(candidate => candidate.BaseMarketValue <= 0f).ToList();
+
+            var plan = new StockPlan
+            {
+                TargetValue = (int)Math.Min(int.MaxValue, target),
+                EligibleValuedDefs = valued.Count,
+                EligibleValuelessDefs = valueless.Count
+            };
+
+            int desiredCount = valued.Count == 0
+                ? 0
+                : Math.Min(valued.Count, random.Next(MinValuedDefCount, MaxValuedDefCount + 1));
+            List<CandidateSnapshot> selected =
+                SelectWeightedWithoutReplacement(valued, desiredCount, random);
+            int nonStackLimit = Math.Max(0, settings.MaxNonStackablePerDef);
+            double perDefBudget = selected.Count > 0 ? target / (double)selected.Count : 0d;
+
+            foreach (CandidateSnapshot candidate in selected)
+            {
+                if (candidate.StackLimit <= 1 && nonStackLimit <= 0)
+                    continue;
+
+                double variation = 0.80d + random.NextDouble() * 0.40d;
+                double estimatedUnits = perDefBudget / Math.Max(0.01d, candidate.BaseMarketValue);
+                int count = Math.Max(1, (int)Math.Round(estimatedUnits * variation));
+                count = candidate.StackLimit <= 1
+                    ? Math.Min(count, nonStackLimit)
+                    : Math.Min(count, MaxStackableUnitsPerDef);
+
+                plan.Entries.Add(new StockPlanEntry
+                {
+                    DefName = candidate.DefName,
+                    Count = count,
+                    CandidateWasValueless = false
+                });
+            }
+
+            int valuelessLimit = Math.Max(0, settings.MaxValuelessDefs);
+            if (valuelessLimit > 0 && valueless.Count > 0)
+            {
+                Shuffle(valueless, random);
+                int take = Math.Min(valuelessLimit, valueless.Count);
+                for (int i = 0; i < take; i++)
+                {
+                    CandidateSnapshot candidate = valueless[i];
+                    if (candidate.StackLimit <= 1 && nonStackLimit <= 0)
+                        continue;
+
+                    int count = candidate.StackLimit <= 1
+                        ? Math.Min(nonStackLimit, Math.Max(1, Math.Min(3, nonStackLimit)))
+                        : random.Next(5, 31);
+                    plan.Entries.Add(new StockPlanEntry
+                    {
+                        DefName = candidate.DefName,
+                        Count = count,
+                        CandidateWasValueless = true
+                    });
+                }
+            }
+
+            Shuffle(plan.Entries, random);
+            return plan;
+        }
+
+        private static List<CandidateSnapshot> SelectWeightedWithoutReplacement(
+            List<CandidateSnapshot> source, int count, Random random)
+        {
+            var remaining = new List<CandidateSnapshot>(source);
+            var selected = new List<CandidateSnapshot>(Math.Max(0, count));
+            while (selected.Count < count && remaining.Count > 0)
+            {
+                double totalWeight = 0d;
+                for (int i = 0; i < remaining.Count; i++)
+                {
+                    double value = Math.Max(1d, Math.Min(1000000d, remaining[i].BaseMarketValue));
+                    totalWeight += Math.Pow(value, 0.35d);
+                }
+
+                double roll = random.NextDouble() * totalWeight;
+                int chosenIndex = remaining.Count - 1;
+                for (int i = 0; i < remaining.Count; i++)
+                {
+                    double value = Math.Max(1d, Math.Min(1000000d, remaining[i].BaseMarketValue));
+                    roll -= Math.Pow(value, 0.35d);
+                    if (roll <= 0d)
+                    {
+                        chosenIndex = i;
+                        break;
+                    }
+                }
+                selected.Add(remaining[chosenIndex]);
+                remaining.RemoveAt(chosenIndex);
+            }
+            return selected;
+        }
+
+        private static void Shuffle<T>(IList<T> values, Random random)
+        {
+            for (int i = values.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                T swap = values[i];
+                values[i] = values[j];
+                values[j] = swap;
+            }
+        }
+
+        private void GenerateOneDefBatch()
+        {
+            if (planEntries == null)
+                return;
+
+            if (generatedStackCount >= MaxGeneratedThingStacks || planIndex >= planEntries.Count)
+            {
+                CompletePreparation();
+                return;
+            }
+
+            StockPlanEntry entry = planEntries[planIndex++];
+            if (!entry.CandidateWasValueless && generatedMarketValue >= targetMarketValue)
+                return;
+
+            try
+            {
+                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(entry.DefName);
+                if (def == null || !def.tradeability.TraderCanSell())
+                    return;
+
+                TraderKindDef traderKind =
+                    DefDatabase<TraderKindDef>.GetNamedSilentFail(LillyTraderCaller.TraderKindDefName);
+                if (traderKind == null)
+                {
+                    FailPreparation("전용 TraderKindDef를 찾지 못했습니다.");
+                    return;
+                }
+
+                int countBefore = cachedGoods.Count;
+                foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, entry.Count, null))
+                {
+                    if (thing == null)
+                        continue;
+                    thing.PostGeneratedForTrader(traderKind, new PlanetTile(scanTileId), null);
+                    TryStoreGeneratedThing(thing, entry.DefName);
+                }
+
+                if (cachedGoods.Count > countBefore)
+                    generatedDefCount++;
+                statusText = "상품 생성 중... " + planIndex + " / " + planEntries.Count
+                    + " (" + cachedGoods.Count + "스택)";
+            }
+            catch (Exception exception)
+            {
+                MyLog.Warning("Could not prepare stock for ThingDef '" + entry.DefName
+                    + "': " + exception.GetType().Name + ": " + exception.Message);
+            }
+
+            if (generatedStackCount >= MaxGeneratedThingStacks || planIndex >= planEntries.Count)
+                CompletePreparation();
+        }
+
+        private bool TryStoreGeneratedThing(Thing thing, string defName)
+        {
+            if (thing == null || thing.Destroyed || thing.stackCount <= 0)
+                return false;
+
+            float unitValue;
+            try { unitValue = thing.MarketValue; }
+            catch (Exception exception)
+            {
+                MyLog.Warning("Could not read market value for '" + defName + "': " + exception.GetType().Name);
+                unitValue = 0f;
+            }
+
+            bool hasValue = unitValue > 0f && !float.IsNaN(unitValue) && !float.IsInfinity(unitValue);
+            if (hasValue)
+            {
+                double ceiling = targetMarketValue * MaximumOvershootRatio;
+                double remaining = Math.Max(0d, ceiling - generatedMarketValue);
+                int allowedUnits = (int)Math.Min(thing.stackCount, Math.Floor(remaining / unitValue));
+                if (allowedUnits <= 0)
+                {
+                    thing.Destroy(DestroyMode.Vanish);
+                    return false;
+                }
+                if (allowedUnits < thing.stackCount)
+                    thing.stackCount = allowedUnits;
+
+                double actualValue = unitValue * thing.stackCount;
+                if (double.IsNaN(actualValue) || double.IsInfinity(actualValue) || actualValue <= 0d)
+                {
+                    thing.Destroy(DestroyMode.Vanish);
+                    return false;
+                }
+                if (!cachedGoods.TryAdd(thing, true))
+                {
+                    thing.Destroy(DestroyMode.Vanish);
+                    return false;
+                }
+                generatedMarketValue += actualValue;
+            }
+            else
+            {
+                if (actualValuelessDefNames == null)
+                    actualValuelessDefNames = new HashSet<string>(StringComparer.Ordinal);
+                if (!actualValuelessDefNames.Contains(defName))
+                {
+                    int limit = scanSettings?.MaxValuelessDefs ?? 5;
+                    if (actualValuelessDefNames.Count >= limit)
+                    {
+                        thing.Destroy(DestroyMode.Vanish);
+                        return false;
+                    }
+                    actualValuelessDefNames.Add(defName);
+                }
+                if (!cachedGoods.TryAdd(thing, true))
+                {
+                    thing.Destroy(DestroyMode.Vanish);
+                    return false;
+                }
+            }
+
+            generatedStackCount++;
+            return true;
+        }
+
+        private void CompletePreparation()
+        {
+            planEntries = null;
+            candidateSnapshots.Clear();
+            candidateDefNames.Clear();
+            candidateEnumerator?.Dispose();
+            candidateEnumerator = null;
+
+            cacheReady = cachedGoods.Count > 0;
+            if (!cacheReady)
+            {
+                FailPreparation("생성 가능한 상품 재고가 없습니다.");
+                return;
+            }
+
+            cachedTileId = scanTileId;
+            cachedSettingsSignature = scanSettingsSignature;
+            retryAtTick = 0;
+            statusText = "상품 재고 준비 완료: " + cachedGoods.Count
+                + "스택, 실제 가치 " + generatedMarketValue.ToString("N0")
+                + " / 목표 " + targetMarketValue.ToString("N0");
+
+            TraderActionLog.WriteReport("Lilly 상품 재고 준비 완료",
+                "Ready=true; Tile=" + cachedTileId
+                + "; CandidateDefs=" + scannedDefCount
+                + "; EligibleValuedDefs=" + eligibleValuedDefCount
+                + "; EligibleValuelessDefs=" + eligibleValuelessDefCount
+                + "; GeneratedDefs=" + generatedDefCount
+                + "; GeneratedStacks=" + generatedStackCount
+                + "; ValuelessDefs=" + (actualValuelessDefNames?.Count ?? 0)
+                + "; TargetMarketValue=" + targetMarketValue.ToString("F0", CultureInfo.InvariantCulture)
+                + "; ActualMarketValue=" + generatedMarketValue.ToString("F0", CultureInfo.InvariantCulture)
+                + "; Shortfall=" + Math.Max(0d, targetMarketValue - generatedMarketValue)
+                    .ToString("F0", CultureInfo.InvariantCulture));
+        }
+
+        private void FailPreparation(string reason)
+        {
+            cacheReady = false;
+            cachedTileId = -1;
+            cachedSettingsSignature = null;
+            cachedGoods?.ClearAndDestroyContents(DestroyMode.Vanish);
+            retryAtTick = (Find.TickManager?.TicksGame ?? 0) + RetryDelayTicks;
+            statusText = reason + " 다음 재시도까지 대기합니다.";
+            TraderActionLog.WriteReport("Lilly 상품 재고 준비 실패",
+                reason + "; ScannedDefs=" + scannedDefCount
+                + "; EligibleValuedDefs=" + eligibleValuedDefCount
+                + "; EligibleValuelessDefs=" + eligibleValuelessDefCount
+                + "; RetryAtTick=" + retryAtTick);
+            ResetTransientWork();
+        }
+    }
+}

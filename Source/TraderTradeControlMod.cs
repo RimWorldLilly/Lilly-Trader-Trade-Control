@@ -53,6 +53,7 @@ namespace Lilly.TraderTradeControl
 
                 settings.NormalizeForSave();
                 settings.Write();
+                Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>()?.NotifySettingsChanged();
                 MyLog.Debug("Mod Settings saved successfully for " + Content.FolderName + ".");
             }
             catch (Exception exception)

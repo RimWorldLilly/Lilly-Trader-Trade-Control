@@ -322,7 +322,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 
 ## 2026-12-30 전용 Root 재고 생성기 독립화
 
-- 바닐라 `StockGenerator_Category.GenerateThings`를 직접 사용하지 않고 모드 전용 `StockGenerator_LillyRootCategory`를 추가했다. 제3자 모드의 바닐라 카테고리 생성기 패치와 독립적으로 Root 하위 Def를 선택한다.
+- 바닐라 `StockGenerator_Category.GenerateThings`를 직접 사용하지 않고 모드 전용 `LillyTraderStockCacheWorldComponent`를 추가했다. 제3자 모드의 바닐라 카테고리 생성기 패치와 독립적으로 Root 하위 Def를 선택한다.
 - 실제 1.7 기준 `Tradeability.TraderCanSell()` 및 `maxTechLevelGenerate`와 동일한 조건으로 후보를 만든다. ThingDef 중복을 방지하고 Silver는 Root 생성기에서 제외해 별도 SingleDef 생성기만 사용한다.
 - 아이템 생성은 바닐라 `StockGeneratorUtility.TryMakeForStock`을 유지하고, 최종 `ThingSetMaker_TraderStock`가 수행하는 `PostGeneratedForTrader` 흐름을 유지한다.
 - 생성 후보/선택/실제 Thing 수량/실패 Def 및 Trader Sells 설정 통과 개수를 ButtonActions.log에 기록한다.
@@ -336,3 +336,18 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 거래 품목 관리 창의 개별 항목/일괄 변경 뒤 저장을 유지하고, 창의 `PostClose()`에서도 재저장해 닫기 전 마지막 상태를 플러시한다.
 - 보기 필터 라디오 버튼 원형 표시를 텍스트 왼쪽으로 이동하고 텍스트 클릭도 같은 선택 동작을 수행하게 한다.
 - CI 컴파일과 DLL 커밋은 인게임 저장/재시작 검증과 별개로 확인한다.
+
+
+## 2026-12-30 상품 가치 기반 사전 재고 준비
+
+- [x] 기존 Trader Sells 설정(deniedTraderSellDefs)을 전용 상인 상품 후보 필터로 재사용한다. 별도 상품 선택 목록은 만들지 않는다.
+- [x] Silver와 분리된 상품 재고 시장 가치 최소/최대 설정을 추가한다. 기본값은 30,000~60,000이다.
+- [x] 시장 가치가 0 이하인 후보와 실제 생성 후 가치가 0 이하인 Thing을 가치 합산에서 제외하고, 서로 다른 Def 수량을 별도 제한한다. 기본값은 5종이다.
+- [x] 후보 스캔을 틱마다 분할하고, 이름/숫자 복사 데이터만 백그라운드에서 계획한다.
+- [x] Thing 생성, PostGeneratedForTrader, ThingOwner 보관은 메인 스레드에서 나누어 실행한다.
+- [x] 준비된 상품을 WorldComponent 소유의 저장 가능한 ThingOwner에 캐싱하고, 호출 시 TradeShip으로 이동한다.
+- [x] 호출 경로에서 대량 상품 생성이나 후보 전수 스캔을 실행하지 않는다. 캐시가 준비되지 않았다면 상태를 알리고 호출을 거부한다.
+- [ ] RimWorld 1.7 실제 게임에서 사전 준비 중 프레임 지연, 캐시 세이브/로드, 상품 가치 상한, 실제 거래창 표시를 검증한다.
+- [ ] 여러 정착지 맵을 오가며 호출할 때 캐시 타일 재구성과 중복/누락이 없는지 검증한다.
+
+코드 변경과 정적 검토는 반영 대상이지만, 인게임 성능 및 세이브/로드 검증은 실행하지 않았으므로 완료로 표시하지 않는다.
