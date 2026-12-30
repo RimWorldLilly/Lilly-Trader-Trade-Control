@@ -21,12 +21,15 @@ namespace Lilly.TraderTradeControl
 
         public static bool TryRemove(ITrader trader, object entity)
         {
-            if (!TradeFilterManager.IsOtherTraderRemoved(trader) || entity == null)
-                return false;
-
-            string traderName = trader?.TraderName ?? "Unknown";
+            // Never read ITrader.TraderName here: Pawn.TraderName may throw when
+            // a modded or stale trader has incomplete internal data.
+            string traderName = entity?.GetType().Name ?? "Unknown";
             try
             {
+                if (trader == null || entity == null ||
+                    !TradeFilterManager.IsOtherTraderRemoved(trader))
+                    return false;
+
                 if (entity is PassingShip passingShip)
                 {
                     if (passingShip.Departed)
@@ -35,7 +38,7 @@ namespace Lilly.TraderTradeControl
                         return false;
 
                     passingShip.Depart();
-                    MyLog.Debug("Removed unclassified passing trader '" + traderName + "'.");
+                    MyLog.Debug("Removed unclassified passing trader entity '" + traderName + "'.");
                     return true;
                 }
 
@@ -45,7 +48,7 @@ namespace Lilly.TraderTradeControl
                         return true;
 
                     worldObject.Destroy();
-                    MyLog.Debug("Removed unclassified world trader '" + traderName + "'.");
+                    MyLog.Debug("Removed unclassified world trader entity '" + traderName + "'.");
                     return true;
                 }
 
@@ -55,20 +58,20 @@ namespace Lilly.TraderTradeControl
                         return true;
 
                     thing.Destroy(DestroyMode.Vanish);
-                    MyLog.Debug("Removed unclassified thing trader '" + traderName + "'.");
+                    MyLog.Debug("Removed unclassified thing trader entity '" + traderName + "'.");
                     return true;
                 }
 
                 string typeName = entity.GetType().FullName ?? entity.GetType().Name;
                 if (WarnedUnsupportedTypes.Add(typeName))
                 {
-                    MyLog.Warning("Other trader '" + traderName + "' uses unsupported owner type '"
+                    MyLog.Warning("Other trader entity '" + traderName + "' uses unsupported owner type '"
                         + typeName + "'. It remains excluded from trade lists but cannot be removed through a generic world-object lifecycle.");
                 }
             }
             catch (Exception exception)
             {
-                MyLog.Error("Failed to remove other trader '" + traderName + "'.");
+                MyLog.Error("Failed to classify or remove other trader entity '" + traderName + "'.");
                 MyLog.Error(exception);
             }
 
