@@ -21,24 +21,21 @@ namespace Lilly.TraderTradeControl
             if (trader == null)
                 return TraderGroup.Other;
 
-            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
-
-            // Pawn.TraderName can dereference incomplete faction/trader data in some
-            // third-party or stale pawn traders. Pawn traders are visitors, not our
-            // mod-owned orbital trader, so classify them without reading TraderName.
+            // Pawn and Settlement are protected runtime types. Resolve them before
+            // touching TraderName or TraderKind, which may access trackers that have
+            // not finished initializing during save loading.
             if (trader is Pawn)
                 return TraderGroup.Visitor;
 
-            // Preserve name-based Own classification before normal runtime grouping.
+            if (trader is Settlement)
+                return TraderGroup.Settlement;
+
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+
+            // Preserve name-based Own classification for the remaining trader types.
             // IsOwnTrader guards NullReferenceException from incomplete trader data.
             if (settings != null && settings.IsOwnTrader(trader))
                 return TraderGroup.Own;
-
-            // Settlement.TraderKind delegates to Settlement_TraderTracker. During
-            // save loading that tracker can exist before its TraderKind is initialized.
-            // Classify settlements before accessing TraderKind to avoid that getter.
-            if (trader is Settlement)
-                return TraderGroup.Settlement;
 
             if (trader is Caravan)
                 return TraderGroup.Caravan;

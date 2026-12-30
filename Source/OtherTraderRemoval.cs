@@ -16,7 +16,20 @@ namespace Lilly.TraderTradeControl
 
         public static bool IsRemovalSupported(object entity)
         {
-            return entity is PassingShip || entity is WorldObject || entity is Thing;
+            // Protected built-in owners are not valid physical-removal targets.
+            return (entity is PassingShip && !(entity is TradeShip)) ||
+                   (entity is WorldObject && !(entity is Caravan) && !(entity is Settlement)) ||
+                   (entity is Thing && !(entity is Pawn));
+        }
+
+        private static bool IsProtectedTraderEntity(ITrader trader, object entity)
+        {
+            // Check both references because a third-party patch may provide a wrapper
+            // ITrader separately from the object whose lifecycle would be destroyed.
+            return trader is Pawn || entity is Pawn ||
+                   trader is Caravan || entity is Caravan ||
+                   trader is TradeShip || entity is TradeShip ||
+                   trader is Settlement || entity is Settlement;
         }
 
         public static bool TryRemove(ITrader trader, object entity)
@@ -26,8 +39,12 @@ namespace Lilly.TraderTradeControl
             string traderName = entity?.GetType().Name ?? "Unknown";
             try
             {
-                if (trader == null || entity == null ||
-                    !TradeFilterManager.IsOtherTraderRemoved(trader))
+                // Final safety boundary: protected runtime entities never reach
+                // metadata-based classification or generic destruction.
+                if (trader == null || entity == null || IsProtectedTraderEntity(trader, entity))
+                    return false;
+
+                if (!TradeFilterManager.IsOtherTraderRemoved(trader))
                     return false;
 
                 if (entity is PassingShip passingShip)
