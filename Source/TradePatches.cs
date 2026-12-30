@@ -38,8 +38,6 @@ namespace Lilly.TraderTradeControl
         {
             ITrader trader = TradeSession.trader;
             if (trader == null) return true;
-            if (TradeFilterManager.IsOtherTraderRemoved(trader)) return false;
-
             if (trans == Transactor.Trader)
             {
                 if (t != null && t.def == ThingDefOf.Silver)
@@ -58,12 +56,6 @@ namespace Lilly.TraderTradeControl
         {
             ITrader trader = TradeSession.trader;
             if (trader == null) return;
-
-            if (TradeFilterManager.IsOtherTraderRemoved(trader))
-            {
-                __result = false;
-                return;
-            }
 
             if (TradeFilterManager.ShouldOverrideTraderBuy(trader))
                 __result = TradeFilterManager.CanTraderBuy(trader, def);

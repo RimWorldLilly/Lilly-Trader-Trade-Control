@@ -41,12 +41,6 @@ namespace Lilly.TraderTradeControl
             if (traderKind == null)
                 return Fail("모드 전용 상인 정의를 찾을 수 없습니다: " + TraderKindDefName);
 
-            TradeShip existingShip = map.passingShipManager.passingShips
-                .OfType<TradeShip>()
-                .FirstOrDefault(ship => ship.TraderKind == traderKind && !ship.Departed);
-            if (existingShip != null)
-                return Fail("Lilly 상인이 이미 이 정착지 궤도에 있습니다.");
-
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
             settings?.NormalizeNumericSettings();
 

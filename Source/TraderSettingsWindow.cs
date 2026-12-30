@@ -137,6 +137,11 @@ namespace Lilly.TraderTradeControl
                     diagnosticWidth, 30f), "재고 상한 적용"))
                 TraderDiagnostics.EnforceNonStackableStockLimits();
 
+            y += 34f;
+            Rect tradeCheckRect = new Rect(inRect.x, y, 220f, 30f);
+            if (Widgets.ButtonText(tradeCheckRect, "현재 거래창 점검"))
+                TraderDiagnostics.InspectCurrentTradeSession();
+
             if (changed)
                 TraderTradeControlMod.Instance?.WriteSettings();
 

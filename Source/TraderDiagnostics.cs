@@ -167,6 +167,7 @@ namespace Lilly.TraderTradeControl
             var report = new StringBuilder();
             int inspected = 0;
             int uninspectable = 0;
+            int personalTradersSkipped = 0;
             int overLimitDefs = 0;
 
             report.AppendLine("=== Lilly Trader Trade Control: Non-stackable stock inspection ===");
@@ -174,6 +175,12 @@ namespace Lilly.TraderTradeControl
 
             foreach (TraderEntry entry in entries)
             {
+                if (entry.Entity is Pawn || entry.Entity is Caravan)
+                {
+                    personalTradersSkipped++;
+                    continue;
+                }
+
                 List<Thing> goods = GetGoods(entry);
                 if (goods == null)
                 {
@@ -201,6 +208,7 @@ namespace Lilly.TraderTradeControl
             }
 
             report.AppendLine("InspectedTraders=" + inspected
+                + "; PersonalPawnOrCaravanSkipped=" + personalTradersSkipped
                 + "; UninspectableTraders=" + uninspectable
                 + "; OverLimitThingDefs=" + overLimitDefs);
             if (overLimitDefs == 0)
@@ -216,10 +224,17 @@ namespace Lilly.TraderTradeControl
             List<TraderEntry> entries = CollectTraders();
             int inspected = 0;
             int notMutable = 0;
+            int personalTradersSkipped = 0;
             int removed = 0;
 
             foreach (TraderEntry entry in entries)
             {
+                if (entry.Entity is Pawn || entry.Entity is Caravan)
+                {
+                    personalTradersSkipped++;
+                    continue;
+                }
+
                 ThingOwner owner = GetStockOwner(entry.Entity);
                 if (owner == null)
                 {
@@ -234,11 +249,76 @@ namespace Lilly.TraderTradeControl
 
             MyLog.Message("Manual non-stackable stock enforcement completed. Limit=" + limit
                 + "; Inspected=" + inspected + "; Removed=" + removed
+                + "; PersonalPawnOrCaravanSkipped=" + personalTradersSkipped
                 + "; NotMutable=" + notMutable);
             Messages.Message("재고 상한 적용 완료: " + removed + "개 제거. Player.log를 확인하세요.",
                 MessageTypeDefOf.NeutralEvent, false);
             InspectNonStackableStock();
         }
+
+        internal static void InspectCurrentTradeSession()
+        {
+            var report = new StringBuilder();
+            report.AppendLine("=== Lilly Trader Trade Control: Current trade session ===");
+
+            ITrader trader = TradeSession.trader;
+            if (trader == null)
+            {
+                report.AppendLine("TradeSession.trader=(null). Open a trade window first.");
+                MyLog.Message(report.ToString());
+                Messages.Message("활성 거래 세션이 없습니다. 상인 거래창을 연 뒤 점검하세요.",
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            TraderGroup group = TraderTypeResolver.Resolve(trader);
+            TraderKindDef kind = trader.TraderKind;
+            report.AppendLine("RuntimeType=" + trader.GetType().FullName
+                + "; TraderKindDef=" + (kind?.defName ?? "(null)")
+                + "; Group=" + group
+                + "; SourceMod=" + (kind?.modContentPack?.Name ?? "(unknown/core)")
+                + "; RemoveOtherTraders=" + (settings?.removeOtherTraders ?? false)
+                + "; ShouldManage=" + TradeFilterManager.ShouldManage(trader));
+
+            try
+            {
+                List<Thing> traderGoods = trader.Goods?.Where(thing => thing != null).ToList()
+                    ?? new List<Thing>();
+                List<Thing> playerGoods = trader.ColonyThingsWillingToBuy
+                    ?.Where(thing => thing != null).ToList() ?? new List<Thing>();
+
+                int acceptedTraderGoods = traderGoods.Count(thing =>
+                    TradeFilterManager.CanTraderSell(trader, thing.def));
+                int acceptedPlayerGoods = playerGoods.Count(thing =>
+                    TradeFilterManager.CanTraderBuy(trader, thing.def));
+
+                report.AppendLine("TraderGoods=" + traderGoods.Count
+                    + "; TraderGoodsAllowed=" + acceptedTraderGoods
+                    + "; PlayerOffers=" + playerGoods.Count
+                    + "; PlayerOffersAllowed=" + acceptedPlayerGoods);
+
+                if (traderGoods.Count > 0 && acceptedTraderGoods == 0)
+                    report.AppendLine("DIAGNOSIS: all trader goods are rejected by the Trader Sells rule.");
+                if (playerGoods.Count > 0 && acceptedPlayerGoods == 0)
+                    report.AppendLine("DIAGNOSIS: all player offers are rejected by the Trader Buys rule.");
+                if (traderGoods.Count == 0)
+                    report.AppendLine("DIAGNOSIS: ITrader.Goods is empty before the trade window is populated.");
+                if (playerGoods.Count == 0)
+                    report.AppendLine("DIAGNOSIS: ITrader.ColonyThingsWillingToBuy returns no player offers.");
+            }
+            catch (Exception exception)
+            {
+                report.AppendLine("TradeSessionInspectionFailed=" + exception);
+            }
+
+            MyLog.Message(report.ToString());
+            Messages.Message("현재 거래 세션 점검 결과를 Player.log에 기록했습니다.",
+                MessageTypeDefOf.NeutralEvent, false);
+        }
+
+        [DebugAction("Lilly Trader", "Inspect current trade session", allowedGameStates = AllowedGameStates.PlayingOnMap)]
+        private static void DebugInspectTradeSession() => InspectCurrentTradeSession();
 
         private static List<Thing> GetGoods(TraderEntry entry)
         {

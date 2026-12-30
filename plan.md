@@ -40,7 +40,7 @@
 - 선택된 판매 품목을 원래 StockGenerator가 생성하지 않는 상인에게 강제로 재고 추가하지 않는다.
 - 구매 필터는 PlayerSellableNow의 신선도, 생체 인증, 소유 진영 등 나머지 안전 조건을 보존한다.
 - 내 상인은 `ITrader.TraderName`과 `ownTraderName`이 대소문자 무시 완전 일치하는 `Own` 그룹이다. 기본 이름은 Lilly.
-- 기타 상인 제거는 Own 이름 일치 대상을 보존하고, 방문객/캐러밴/궤도/정착지 이외의 미분류 ITrader를 엔티티 수명주기에 따라 제거한다. 알려진 바닐라 유형은 유지한다.
+- 기타 상인 제거는 Own 이름 일치 대상을 보존하고, 방문객/캐러밴/궤도/정착지 이외의 미분류 ITrader를 지원되는 엔티티 수명주기에 따라 제거한다. 공통 수명주기가 없는 제3자 래퍼는 유지하되 거래 UI를 차단하지 않고 경고를 남긴다.
 - GTG Trader Core는 구조 참고만 하며 바이너리나 코드 복사, 필수 의존성 추가를 하지 않는다.
 
 ## 2. 사용자 요구사항 및 수용 기준
@@ -54,7 +54,7 @@
 | REQ-05 | 비스택 품목 상한 | stackLimit <= 1인 ThingDef마다 기본 5개 제한, 0은 생성하지 않음 | [~] |
 | REQ-06 | 무가치 품목 수량 | market value <= 0이고 countRange도 없으면 가격 나눗셈 없이 생성량 0 | [~] |
 | REQ-07 | 자산 오버플로우 | trader-side 합산에 음수/범위 초과 결과가 노출되지 않고 int.MaxValue 처리 | [~] |
-| REQ-08 | 기타 상인 제거 | 기타 ITrader의 거래 항목을 제외; 실제 월드 개체 삭제는 미포함 | [~] |
+| REQ-08 | 기타 상인 제거 | 미분류 기타 ITrader를 지원되는 엔티티 수명주기로 물리 제거. 제거 불가능한 래퍼는 거래 목록을 유지하고 경고 | [~] |
 | REQ-09 | 별도 품목 창 | 수백/수천 항목을 별도 창에서 스크롤·검색/관리 | [~] |
 | REQ-10 | 단일 품목 행에 판매/구매 | 판매·구매 탭 분리 없이 각 ThingDef 행에 체크 열 2개 | [~] |
 | REQ-11 | 일괄 체크 | 현재 표시 항목에 판매/구매 각각 허용 및 해제 가능 | [~] |
@@ -64,7 +64,9 @@
 | REQ-15 | 기타 상인 물리 제거 | 미분류 ITrader 중 Own 이름 비일치 대상을 객체 종류별 제거 수명주기로 제거 | [~] |
 | REQ-16 | 모드 전용 상인 호출 | 전용 Lilly_OrbitalTrader Def만 생성하며 Mod Settings와 DebugAction에서 같은 호출 로직 사용 | [~] |
 | REQ-17 | 전용 상인 은화 재고 | Silver StockGenerator_SingleDef가 설정된 최소/최대 수량을 생성하고 IntRange 상한 오버플로우를 피함 | [~] |
-| REQ-18 | 점검 도구 | 상인 분류/출처/제거 사유와 초과 재고를 로그로 점검하고 수동 정리/상한 재적용 가능 | [~] |
+| REQ-18 | 점검 도구 | 상인 분류/출처/제거 사유, 초과 재고 및 현재 거래 세션 양방향 항목 수를 로그로 점검 | [~] |
+| REQ-19 | 동종 상인 다중 생성 | 같은 TraderKindDef의 Lilly 상인을 같은 맵에 여러 인스턴스로 호출 가능 | [~] |
+| REQ-20 | 거래 목록 보존 | 제거 불가 제3자 래퍼의 거래 UI를 억제하지 않고, TradeDeal 구성 중 기존 재고를 변경하지 않음 | [~] |
 
 ## 3. 기술 조사 결과
 
@@ -118,11 +120,11 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 | TraderTradeControlSettings.cs | 유형별 토글과 DefName 선택 예외 저장 |
 | TraderTypeResolver.cs | Own 이름 우선 판별 및 ITrader 유형 판별 |
 | OtherTraderRemoval.cs | 미분류 ITrader 월드 제거, 생성/추가 시점과 주기 재검사 |
-| LillyTraderCaller.cs | 전용 Lilly TraderKindDef의 맵 조건 검사, 중복 방지, TradeShip 생성/재고/도착 편지 및 개발자 호출 |
+| LillyTraderCaller.cs | 전용 Lilly TraderKindDef의 맵 조건 검사, 다중 TradeShip 생성/재고/도착 편지 및 개발자 호출 |
 | Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 소유 궤도 상인 종류, Silver 재고 및 Item category stock generator |
 | TradeFilterManager.cs | 방향별 거래 허용 판단 |
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
-| TraderStockGuardPatches.cs | 무가치 수량 및 비스택 재고 제한 |
+| TraderStockGuardPatches.cs | 무가치 수량 및 재고 생성/재생성 단계 비스택 상한 |
 | OverflowGuardPatches.cs | trader-side 수량 합계 보호 |
 | TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃 |
 | TradeItemsWindow.cs | 별도 대량 품목 UI |
@@ -178,7 +180,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [ ] 상인 판매와 상인 구매가 반대 방향으로 정확하게 적용되는지 확인.
 - [ ] 모든 품목 구매 가능을 켜고 끈 뒤 개별 선택이 보존되는지 확인.
 - [ ] 시장 가치 0, 음수, 유효값과 countRange 유무를 조합해 재고 수량 검사.
-- [ ] 타 모드가 추가하는 비스택 ThingDef가 ThingSetMaker, TradeShip, 정착지, 거래창 단계에서도 상한을 넘지 않는지 확인.
+- [ ] 타 모드가 추가하는 비스택 ThingDef가 ThingSetMaker, TradeShip, 정착지 재고 생성/재생성 단계에서 상한을 넘지 않는지 확인. TradeDeal 구성 시 기존 재고를 변경하지 않는지 확인.
 - [ ] 재고 점검 로그가 ThingDef, 수량, 출처 모드를 정확히 표시하는지 확인.
 - [ ] 재고 상한 적용 버튼이 기존 TradeShip/Settlement 재고를 실제로 줄이는지 확인.
 - [ ] trader-side CountHeldBy/CountPostDealFor/TradeShip count가 overflow 상황에서 음수가 아닌지 확인.
@@ -190,9 +192,12 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [ ] 기타 ITrader인 WorldObject, PassingShip, Thing이 각 수명주기 API로 월드에서 제거되는지 확인.
 - [ ] 방문객 Pawn, Caravan, TradeShip, Settlement는 기타 상인 제거 설정으로 삭제되지 않는지 확인.
 - [ ] 기타 ITrader 제거를 켠 상태에서 저장 로드 및 제3자 상인 생성 시점에 정리되는지 확인.
+- [ ] 제거 불가능한 제3자 래퍼 상인은 경고만 남기고 거래창 양쪽 목록이 표시되는지 확인.
+- [ ] 활성 거래창에서 현재 거래 세션 점검 버튼이 trader Goods, player offers 및 각 필터 통과 개수를 정확히 기록하는지 확인.
+- [ ] Pawn/Caravan 개인 소지품 건수가 NotMutable가 아닌 PersonalPawnOrCaravanSkipped로 분리되는지 확인.
 - [ ] 옵션 버튼과 개발자 메뉴가 전용 Lilly_OrbitalTrader만 호출하고 바닐라/제3자 상인을 생성하지 않는지 확인.
 - [ ] 전용 상인의 거래창 은화가 설정된 최소/최대 범위로 표시되고 int.MaxValue 입력이 차단되는지 확인.
-- [ ] 동일 맵에 Lilly_OrbitalTrader가 있을 때 중복 호출이 차단되는지 확인.
+- [ ] 동일 맵에 Lilly_OrbitalTrader가 이미 있어도 두 번째/세 번째 호출이 각각 별도 TradeShip으로 생성되는지 확인.
 - [ ] 통신 단말기/무역 비콘이 없는 맵에서 호출이 안전하게 거부되는지 확인.
 - [ ] 호출된 TradeShip이 Own 그룹으로 분류되고 기타 상인 제거 대상에서 보호되는지 확인.
 - [ ] 사용자 지정 내 상인 이름이 생성된 TradeShip 이름과 Own 판별에 반영되는지 확인.
@@ -256,3 +261,13 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - DLL commit: `c9a0c93f8b7c4d2fef3df1d70816d0a0a1e00443`
 - 상인 진단 결과를 통해 모든 TradeShip이 현재 규칙상 Orbital 그룹으로 보존됨을 확인 가능. 따라서 타 모드 TradeShip을 제거하려는 경우 현재 '기타 상인 제거' 정책과는 다른 분류 기준이 필요하다.
 - 실제 게임 내 상인 제거, 은화 생성량, 타 모드 비스택 재고 제한 및 수동 적용은 미검증.
+
+
+## 2026-12-30 거래 목록/다중 상인 수정
+
+- 기타 상인 제거를 거래 방향 전체를 차단하는 용도로 사용하지 않도록 변경. 지원되지 않는 제3자 래퍼는 자동 제거할 수 없으므로 거래 UI를 유지하고 경고를 남긴다.
+- 거래창 생성 단계의 비스택 상한 적용은 기존 재고를 직접 제거할 수 있어 제거했다. 상한은 재고 생성 및 재생성 시점에만 적용.
+- 동일 맵에 같은 Lilly_OrbitalTrader가 있어도 추가 호출 가능.
+- 현재 거래 세션 점검 버튼을 추가해 ITrader.Goods, ITrader.ColonyThingsWillingToBuy와 각 거래 필터 통과 개수를 Player.log에 기록.
+- Pawn/Caravan 개인 소지품은 비스택 재고 점검에서 별도 건수로 분리.
+- 코드 컴파일/CI 및 인게임 거래 UI 동작 검증은 별도 확인 대상이며, 완료로 간주하지 않는다.

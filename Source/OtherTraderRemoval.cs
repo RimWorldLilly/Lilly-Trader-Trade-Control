@@ -66,7 +66,7 @@ namespace Lilly.TraderTradeControl
                 if (WarnedUnsupportedTypes.Add(typeName))
                 {
                     MyLog.Warning("Other trader entity '" + traderName + "' uses unsupported owner type '"
-                        + typeName + "'. It remains excluded from trade lists but cannot be removed through a generic world-object lifecycle.");
+                        + typeName + "'. It cannot be physically removed through a generic lifecycle; its trade window remains available.");
                 }
             }
             catch (Exception exception)

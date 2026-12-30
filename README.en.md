@@ -22,7 +22,7 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 4. Enable Remove Other Traders to remove unclassified traders other than the named own trader.
 5. Enter the maximum number of generated non-stackable items. A value of 0 disables non-stackable stock generation.
 6. Use **Call Own Trader** to summon only this mod's dedicated Lilly orbital trader. The same action is available under the developer menu at `Lilly Trader > Call mod-created Lilly trader`.
-7. The target player-home map must have a powered comms console and an active orbital trade beacon. Duplicate calls are blocked while the dedicated ship is already present on that map.
+7. The target player-home map must have a powered comms console and an active orbital trade beacon. The same dedicated trader kind may be summoned multiple times; each call creates a separate TradeShip.
 8. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
 9. Use search and the view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
 10. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
@@ -45,7 +45,7 @@ Trader Buys preserves vanilla market-value, category, freshness, biocoding, fact
 - The non-stackable cap applies per ThingDef in generated trader stock.
 - The default is 5 and the value is editable through an integer field.
 - When there is no explicit count range and market value is not positive, the mod does not derive a quantity from price.
-- The stock-generation utility and final TraderStock output are guarded, with additional checks after TradeShip/settlement generation and immediately before a trade window is populated. Minified items are counted by their inner ThingDef.
+- The stock-generation utility and final TraderStock output are guarded, with additional checks after TradeShip/settlement generation. Opening a trade window does not mutate existing stock. Minified items are counted by their inner ThingDef.
 
 ## Overflow handling
 
@@ -58,14 +58,14 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 - A separate `StockGenerator_SingleDef` generates Silver using the Mod Settings minimum and maximum. The maximum input is 2,147,483,646 because the inclusive IntRange random calculation adds one to its upper bound.
 - Its visible trader name comes from the own-trader-name setting (default `Lilly`). The custom TraderKindDef is also recognized directly, so the summoned ship belongs to the Own group.
 - Use **Call Own Trader** in Mod Settings or the developer action `Lilly Trader > Call mod-created Lilly trader`.
-- The target player-home map needs a powered comms console and an active orbital trade beacon. A second ship of this dedicated type is not spawned while one is already present on the same map.
+- The target player-home map needs a powered comms console and an active orbital trade beacon. Additional ships of this dedicated type may be summoned even when another instance is already present on the same map.
 
 ## Trader classification and Remove Other Traders
 
 - **Own** is not a special vanilla trader class. It is any `ITrader` whose `TraderName` exactly matches the configured own-trader name. The default is `Lilly`, compared without regard to letter case. Pawn traders expose the Pawn's short name; caravans expose their trader-tracker name.
 - Pawn visitors, Caravans, TradeShips, and Settlements continue to use their dedicated groups. They are not removed by Remove Other Traders.
 - **Remove Other Traders** removes unclassified `ITrader` entities that do not match the own-trader name. It uses the entity lifecycle: `WorldObject.Destroy()` (including map cleanup for map parents), `PassingShip.Depart()`, or `Thing.Destroy(Vanish)`. New unclassified traders are checked when added/spawned, and existing entities are scanned on world initialization and periodically.
-- A third-party mod may implement `ITrader` through a wrapper with no common entity-removal lifecycle. Such an object remains excluded from trade lists and is logged once per owner type, but physical removal cannot be guaranteed for that implementation.
+- A third-party mod may implement `ITrader` through a wrapper with no common entity-removal lifecycle. Such an object cannot be physically removed automatically, so it remains in place with its trade UI usable; an unsupported-type warning is logged once per owner type.
 
 ## Diagnostics and manual checks
 

@@ -293,32 +293,4 @@ namespace Lilly.TraderTradeControl
         }
     }
 
-    [HarmonyPatch]
-    [HarmonyPriority(Priority.Last)]
-    internal static class TradeDeal_AddAllTradeables_NonStackableLimit
-    {
-        private static MethodBase TargetMethod()
-        {
-            return AccessTools.Method(typeof(TradeDeal), "AddAllTradeables", System.Type.EmptyTypes);
-        }
-
-        [HarmonyPrefix]
-        private static void Prefix()
-        {
-            ITrader trader = TradeSession.trader;
-            if (trader is TradeShip ship)
-            {
-                NonStackableStockLimitUtility.ClampOwner(
-                    ship.GetDirectlyHeldThings(),
-                    TraderTradeControlSettingsLimit.Current,
-                    ship.Goods);
-            }
-            else if (trader is Settlement settlement)
-            {
-                NonStackableStockLimitUtility.ClampOwner(
-                    NonStackableStockLimitUtility.GetSettlementStockOwner(settlement),
-                    TraderTradeControlSettingsLimit.Current);
-            }
-        }
-    }
 }

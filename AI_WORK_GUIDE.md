@@ -66,10 +66,10 @@
 - API 시그니처의 조사 근거는 RimWorld 1.7 RimWorldLib의 Assembly-CSharp 소스와 프로젝트 참조 DLL이다. 실제 CI 빌드 및 게임 테스트는 별도로 해야 한다.
 - Framework 공개 API 사용 전 `Skills/category-tree-picker/SKILL.md`와 해당 저장소 공개 소스를 확인한다. `ModCategoryTreeDrawer`는 탐색 UI만 소유하고 품목 선택/ModSettings 저장/거래 동작은 이 모드가 계속 소유한다.
 - 실제 거래창의 ITrader 구현 타입이 예상과 다르면 TraderTypeResolver를 수정하고 각 유형의 테스트를 갱신한다.
-- 호출 시 `LillyTraderCaller`는 플레이어 정착지 맵, 작동 중인 Building_CommsConsole, Building_OrbitalTradeBeacon.AllPowered 조건을 확인한다. 기존 동일 Def의 TradeShip이 해당 맵에 있으면 중복 호출을 차단한다. TradeShip 이름을 PassingShipManager.AddShip보다 먼저 설정해 기타 상인 제거 패치에서 Own으로 인식되도록 한다.
-- removeOtherTraders는 Own 이름 일치 대상을 제외하고, 방문객/캐러밴/궤도/정착지로 분류되지 않는 미분류 ITrader만 물리 제거한다. WorldObject, PassingShip, Thing의 생성/추가 진입점과 WorldComponent 재검사를 함께 사용한다. 별도 래퍼 등 공통 수명주기가 없는 제3자 구현은 거래 목록에서만 차단하고 제거 불가 경고를 유형별 한 번 기록한다.
+- 호출 시 `LillyTraderCaller`는 플레이어 정착지 맵, 작동 중인 Building_CommsConsole, Building_OrbitalTradeBeacon.AllPowered 조건을 확인한다. 동일한 TraderKindDef의 TradeShip이 이미 있어도 추가 호출을 허용한다. TradeShip 이름을 PassingShipManager.AddShip보다 먼저 설정해 기타 상인 제거 패치에서 Own으로 인식되도록 한다.
+- removeOtherTraders는 Own 이름 일치 대상을 제외하고, 방문객/캐러밴/궤도/정착지로 분류되지 않는 미분류 ITrader만 물리 제거한다. WorldObject, PassingShip, Thing의 생성/추가 진입점과 WorldComponent 재검사를 함께 사용한다. 별도 래퍼 등 공통 수명주기가 없는 제3자 구현은 물리 제거하지 못하므로 거래 UI를 유지하고 제거 불가 경고를 유형별 한 번 기록한다. 제거 설정은 거래 양쪽 목록을 억제하는 용도로 사용하지 않는다.
 - `ITrader.TraderName`은 유형별 실제 표시 이름이다. Pawn 상인은 Pawn LabelShort, 캐러밴은 trader tracker 이름을 반환하므로 DefName이나 모드 이름과 혼동하지 않는다.
-- stock generator가 TraderStock 외 경로로 품목을 추가하는 경우 final trade list guard가 적용되는지 확인한다.
+- 비스택 상한은 재고 생성 및 재고 재생성 단계에서 적용한다. TradeDeal.AddAllTradeables 단계에서는 기존 재고를 파괴하거나 변경하지 않는다.
 - 로그는 MyLog/Verse.Log를 사용한다. UnityEngine.Debug.Log 및 Harmony FileLog를 일반 게임 로그로 쓰지 않는다.
 - 구현 완료, 컴파일 성공, 게임 로드 성공, 인게임 기능 테스트 성공을 구분해 기록한다.
 
