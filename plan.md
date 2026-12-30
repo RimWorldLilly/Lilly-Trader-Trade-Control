@@ -368,3 +368,11 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [x] RimWorld 1.7 `TraderKindDef.WillTrade(ThingDef)`가 `stockGenerators[].HandlesThingDef`를 통해 거래 허용 여부를 판정하는 것을 확인.
 - [x] 전용 XML에 재고를 생성하지 않는 `StockGenerator_LillyRootCategory`를 유지해 Root 판매 가능 상품 Def를 등록하고, 실제 상품 생성은 사전 캐시에만 맡김.
 - [ ] 인게임 거래창에서 캐시 상품이 모두 거래 가능 상태로 표시되는지 확인.
+
+
+### 최종 빌드 상태
+
+- Windows/.NET SDK 10 Release 빌드 성공 및 DLL 자동 커밋: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52766486236 (DLL commit 3ad14d1a972ee12cbee0304f5b69d1a377735cbe).
+- TraderKindDef.WillTrade 호환성 등록용 StockGenerator 추가 후 Windows/.NET SDK 10 Release 빌드 성공 및 DLL 자동 커밋: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52766812782 (DLL commit 1856d804651af96c707c1f63937f353e0187a751).
+- main 누적 커밋 수 60에 맞춰 About.xml modVersion을 1.2.60으로 동기화.
+- 인게임 성능, 실제 재고 가치/상품 분포, 세이브/로드 캐시 유지, 거래창 표시 검증은 아직 수행하지 않음.
