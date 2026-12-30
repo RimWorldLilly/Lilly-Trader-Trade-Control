@@ -1,3 +1,9 @@
+v1.1.14
+- [수정] About.xml modVersion의 PATCH를 main 누적 커밋 수 14에 맞춤.
+
+v1.1.13
+- [빌드] 전용 Lilly_OrbitalTrader Def, 옵션 호출 버튼 및 개발자 메뉴 호출의 Windows/.NET SDK 10 Release 컴파일 성공 및 Assemblies DLL 자동 커밋.
+
 v1.1.12
 - [추가] 모드 전용 `Lilly_OrbitalTrader` TraderKindDef와 15~24종 Items 카테고리 재고 생성을 추가.
 - [호출] 모드 옵션 및 개발자 메뉴에서 전용 Lilly 상인 호출. 통신 단말기/궤도 무역 비콘 확인과 동일 맵 중복 호출 방지.

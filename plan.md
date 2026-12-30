@@ -221,4 +221,6 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 게임 로드: 미실행.
 - 인게임 기능 테스트: 미실행.
 - 게임 로드 및 인게임 UI·거래 기능 테스트는 미실행이며 별도 검증이 필요.
+- 모드 전용 `Lilly_OrbitalTrader` 정의와 모드 옵션/개발자 메뉴 호출 기능을 추가했으며 Windows/.NET SDK 10 Release 빌드와 DLL 자동 커밋이 CI에서 성공함. [CI run 52714769673](https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52714769673).
+- 게임 내 상인 호출 및 거래 동작은 아직 테스트하지 않음.
 - 다음 우선 작업: 전용 Lilly 상인 호출, Own 이름 분류와 미분류 상인 실제 제거를 인게임에서 검증하고, Framework 트리 UI·거래 방향·상인 유형·오버플로우·비스택 상한도 테스트.
