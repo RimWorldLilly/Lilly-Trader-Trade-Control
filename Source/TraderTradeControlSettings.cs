@@ -19,6 +19,20 @@ namespace Lilly.TraderTradeControl
         public bool removeOtherTraders;
         public bool debugLogging;
         public int maxUnstackableItemsPerDef = 5;
+        public int lillyTraderSilverMin = 2000;
+        public int lillyTraderSilverMax = 4000;
+
+        // IntRange.RandomInRange uses max + 1 for an inclusive upper bound.
+        public const int MaxSafeSilverStock = int.MaxValue - 1;
+
+        public void NormalizeNumericSettings()
+        {
+            maxUnstackableItemsPerDef = System.Math.Max(0, maxUnstackableItemsPerDef);
+            lillyTraderSilverMin = System.Math.Max(0,
+                System.Math.Min(MaxSafeSilverStock, lillyTraderSilverMin));
+            lillyTraderSilverMax = System.Math.Max(lillyTraderSilverMin,
+                System.Math.Min(MaxSafeSilverStock, lillyTraderSilverMax));
+        }
 
         // Selling is enabled by default; this list stores explicit exclusions.
         public List<string> deniedTraderSellDefs = new List<string>();
@@ -126,6 +140,8 @@ namespace Lilly.TraderTradeControl
             Scribe_Values.Look(ref removeOtherTraders, "removeOtherTraders", false);
             Scribe_Values.Look(ref debugLogging, "debugLogging", false);
             Scribe_Values.Look(ref maxUnstackableItemsPerDef, "maxUnstackableItemsPerDef", 5);
+            Scribe_Values.Look(ref lillyTraderSilverMin, "lillyTraderSilverMin", 2000);
+            Scribe_Values.Look(ref lillyTraderSilverMax, "lillyTraderSilverMax", 4000);
 
             Scribe_Collections.Look(ref deniedTraderSellDefs, "deniedTraderSellDefs", LookMode.Value);
             Scribe_Collections.Look(ref deniedTraderBuyDefs, "deniedTraderBuyDefs", LookMode.Value);
@@ -137,7 +153,7 @@ namespace Lilly.TraderTradeControl
                 deniedTraderBuyDefs ??= new List<string>();
                 allowedTraderBuyDefs ??= new List<string>();
                 ownTraderName ??= "Lilly";
-                maxUnstackableItemsPerDef = System.Math.Max(0, maxUnstackableItemsPerDef);
+                NormalizeNumericSettings();
             }
         }
 

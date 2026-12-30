@@ -48,6 +48,18 @@ namespace Lilly.TraderTradeControl
                 return Fail("Lilly 상인이 이미 이 정착지 궤도에 있습니다.");
 
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            settings?.NormalizeNumericSettings();
+
+            StockGenerator_SingleDef silverGenerator = traderKind.stockGenerators
+                .OfType<StockGenerator_SingleDef>()
+                .FirstOrDefault(generator => generator.HandlesThingDef(ThingDefOf.Silver));
+            if (silverGenerator == null)
+                return Fail("Lilly 상인 정의에 은화 StockGenerator_SingleDef가 없습니다.");
+
+            silverGenerator.countRange = new IntRange(
+                settings?.lillyTraderSilverMin ?? 2000,
+                settings?.lillyTraderSilverMax ?? 4000);
+
             string traderName = settings?.ownTraderName?.Trim();
             if (string.IsNullOrEmpty(traderName))
                 traderName = DefaultTraderName;
@@ -65,6 +77,10 @@ namespace Lilly.TraderTradeControl
                 // generating stock so holder ownership and trader stock patches see it.
                 map.passingShipManager.AddShip(newShip);
                 newShip.GenerateThings();
+                NonStackableStockLimitUtility.ClampOwner(
+                    newShip.GetDirectlyHeldThings(),
+                    TraderTradeControlSettingsLimit.Current,
+                    newShip.Goods);
 
                 if (!newShip.Goods.Any())
                 {

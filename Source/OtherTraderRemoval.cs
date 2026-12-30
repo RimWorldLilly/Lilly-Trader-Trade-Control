@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using HarmonyLib;
 using Lilly;
 using RimWorld;
 using RimWorld.Planet;
 using Verse;
-using HarmonyLib;
 
 namespace Lilly.TraderTradeControl
 {
@@ -13,6 +13,11 @@ namespace Lilly.TraderTradeControl
     {
         private static readonly HashSet<string> WarnedUnsupportedTypes =
             new HashSet<string>(StringComparer.Ordinal);
+
+        public static bool IsRemovalSupported(object entity)
+        {
+            return entity is PassingShip || entity is WorldObject || entity is Thing;
+        }
 
         public static bool TryRemove(ITrader trader, object entity)
         {
@@ -24,6 +29,8 @@ namespace Lilly.TraderTradeControl
             {
                 if (entity is PassingShip passingShip)
                 {
+                    if (passingShip.Departed)
+                        return true;
                     if (passingShip.passingShipManager == null)
                         return false;
 
@@ -37,7 +44,6 @@ namespace Lilly.TraderTradeControl
                     if (worldObject.Destroyed)
                         return true;
 
-                    // MapParent.Destroy() also deinitializes and removes its map via PostRemove.
                     worldObject.Destroy();
                     MyLog.Debug("Removed unclassified world trader '" + traderName + "'.");
                     return true;
@@ -70,17 +76,14 @@ namespace Lilly.TraderTradeControl
         }
     }
 
-    /// <summary>
-    /// Removes existing unclassified traders and catches entities added by third-party mods.
-    /// Thing spawn candidates are queued until the next world tick so derived SpawnSetup code
-    /// can finish before the thing is destroyed.
-    /// </summary>
     public sealed class OtherTraderCleanupWorldComponent : WorldComponent
     {
         private const int CleanupIntervalTicks = 2500;
         private int nextCleanupTick;
         private readonly List<KeyValuePair<ITrader, object>> pendingCandidates =
             new List<KeyValuePair<ITrader, object>>();
+
+        public int PendingCandidateCount => pendingCandidates.Count;
 
         public OtherTraderCleanupWorldComponent(World world) : base(world)
         {
@@ -120,64 +123,76 @@ namespace Lilly.TraderTradeControl
                 pendingCandidates.Add(new KeyValuePair<ITrader, object>(trader, entity));
         }
 
-        private void ProcessPendingCandidates()
+        private int ProcessPendingCandidates()
         {
             if (pendingCandidates.Count == 0)
-                return;
+                return 0;
 
             List<KeyValuePair<ITrader, object>> candidates =
                 new List<KeyValuePair<ITrader, object>>(pendingCandidates);
             pendingCandidates.Clear();
 
+            int removed = 0;
             foreach (KeyValuePair<ITrader, object> candidate in candidates)
-                OtherTraderRemovalUtility.TryRemove(candidate.Key, candidate.Value);
+            {
+                if (OtherTraderRemovalUtility.TryRemove(candidate.Key, candidate.Value))
+                    removed++;
+            }
+            return removed;
         }
 
-        public void CleanupNow()
+        public int CleanupNow()
         {
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
             if (settings == null || !settings.removeOtherTraders)
-                return;
+                return 0;
 
+            int removed = ProcessPendingCandidates();
             List<WorldObject> worldObjects = world?.worldObjects?.AllWorldObjects?.ToList();
             if (worldObjects != null)
             {
                 foreach (WorldObject worldObject in worldObjects)
                 {
-                    if (worldObject is ITrader trader)
-                        OtherTraderRemovalUtility.TryRemove(trader, worldObject);
+                    if (worldObject is ITrader trader &&
+                        OtherTraderRemovalUtility.TryRemove(trader, worldObject))
+                        removed++;
                 }
             }
 
             List<Map> maps = Find.Maps?.ToList();
-            if (maps == null)
-                return;
-
-            foreach (Map map in maps)
+            if (maps != null)
             {
-                if (map == null)
-                    continue;
-
-                List<PassingShip> ships = map.passingShipManager?.passingShips?.ToList();
-                if (ships != null)
+                foreach (Map map in maps)
                 {
-                    foreach (PassingShip ship in ships)
+                    if (map == null)
+                        continue;
+
+                    List<PassingShip> ships = map.passingShipManager?.passingShips?.ToList();
+                    if (ships != null)
                     {
-                        if (ship is ITrader trader)
-                            OtherTraderRemovalUtility.TryRemove(trader, ship);
+                        foreach (PassingShip ship in ships)
+                        {
+                            if (ship is ITrader trader &&
+                                OtherTraderRemovalUtility.TryRemove(trader, ship))
+                                removed++;
+                        }
                     }
-                }
 
-                List<Thing> things = map.listerThings?.AllThings?.ToList();
-                if (things != null)
-                {
-                    foreach (Thing thing in things)
+                    List<Thing> things = map.listerThings?.AllThings?.ToList();
+                    if (things != null)
                     {
-                        if (thing is ITrader trader)
-                            OtherTraderRemovalUtility.TryRemove(trader, thing);
+                        foreach (Thing thing in things)
+                        {
+                            if (thing is ITrader trader &&
+                                OtherTraderRemovalUtility.TryRemove(trader, thing))
+                                removed++;
+                        }
                     }
                 }
             }
+
+            MyLog.Debug("Other trader cleanup scan removed " + removed + " entities.");
+            return removed;
         }
     }
 

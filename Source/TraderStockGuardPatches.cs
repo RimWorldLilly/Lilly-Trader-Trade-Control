@@ -1,11 +1,175 @@
+using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using RimWorld;
+using RimWorld.Planet;
 using Verse;
 
 namespace Lilly.TraderTradeControl
 {
+    internal static class TraderTradeControlSettingsLimit
+    {
+        internal static int Current
+        {
+            get
+            {
+                TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+                return settings == null ? 5 : System.Math.Max(0, settings.maxUnstackableItemsPerDef);
+            }
+        }
+    }
+
+    internal static class NonStackableStockLimitUtility
+    {
+        internal static ThingDef GetCountedDef(Thing thing)
+        {
+            if (thing == null)
+                return null;
+
+            MinifiedThing minified = thing as MinifiedThing;
+            return (minified?.InnerThing ?? thing)?.def;
+        }
+
+        internal static bool IsLimitedThing(Thing thing, out ThingDef countedDef)
+        {
+            countedDef = GetCountedDef(thing);
+            return countedDef != null && countedDef.stackLimit <= 1;
+        }
+
+        internal static List<Thing> SnapshotOwner(ThingOwner owner)
+        {
+            var result = new List<Thing>();
+            IEnumerable enumerable = owner as IEnumerable;
+            if (enumerable == null)
+                return result;
+
+            foreach (object entry in enumerable)
+            {
+                if (entry is Thing thing)
+                    result.Add(thing);
+            }
+            return result;
+        }
+
+        internal static int ClampList(List<Thing> things, int limit)
+        {
+            if (things == null || things.Count == 0)
+                return 0;
+
+            limit = System.Math.Max(0, limit);
+            var counts = new Dictionary<ThingDef, int>();
+            var removedByDef = new Dictionary<ThingDef, int>();
+            int removed = 0;
+
+            for (int i = 0; i < things.Count;)
+            {
+                Thing thing = things[i];
+                if (!IsLimitedThing(thing, out ThingDef def))
+                {
+                    i++;
+                    continue;
+                }
+
+                counts.TryGetValue(def, out int count);
+                if (count < limit)
+                {
+                    counts[def] = count + 1;
+                    i++;
+                    continue;
+                }
+
+                things.RemoveAt(i);
+                if (!thing.Destroyed)
+                    thing.Destroy(DestroyMode.Vanish);
+
+                removed++;
+                removedByDef.TryGetValue(def, out int removedCount);
+                removedByDef[def] = removedCount + 1;
+            }
+
+            LogRemoved(removedByDef, removed, "generated stock list");
+            return removed;
+        }
+
+        internal static int ClampOwner(
+            ThingOwner owner,
+            int limit,
+            IEnumerable<Thing> candidates = null)
+        {
+            if (owner == null)
+                return 0;
+
+            List<Thing> snapshot = candidates == null
+                ? SnapshotOwner(owner)
+                : candidates.Where(thing => thing != null).Distinct().ToList();
+
+            limit = System.Math.Max(0, limit);
+            var counts = new Dictionary<ThingDef, int>();
+            var removedByDef = new Dictionary<ThingDef, int>();
+            int removed = 0;
+
+            foreach (Thing thing in snapshot)
+            {
+                if (!IsLimitedThing(thing, out ThingDef def))
+                    continue;
+
+                counts.TryGetValue(def, out int count);
+                if (count < limit)
+                {
+                    counts[def] = count + 1;
+                    continue;
+                }
+
+                if (!owner.Remove(thing))
+                    continue;
+
+                if (!thing.Destroyed)
+                    thing.Destroy(DestroyMode.Vanish);
+
+                removed++;
+                removedByDef.TryGetValue(def, out int removedCount);
+                removedByDef[def] = removedCount + 1;
+            }
+
+            LogRemoved(removedByDef, removed, "trader inventory");
+            return removed;
+        }
+
+        internal static Dictionary<ThingDef, int> CountLimitedThings(IEnumerable<Thing> things)
+        {
+            var counts = new Dictionary<ThingDef, int>();
+            if (things == null)
+                return counts;
+
+            foreach (Thing thing in things)
+            {
+                if (!IsLimitedThing(thing, out ThingDef def))
+                    continue;
+
+                counts.TryGetValue(def, out int count);
+                if (count < int.MaxValue)
+                    counts[def] = count + 1;
+            }
+            return counts;
+        }
+
+        private static void LogRemoved(
+            Dictionary<ThingDef, int> removedByDef,
+            int totalRemoved,
+            string source)
+        {
+            if (totalRemoved <= 0)
+                return;
+
+            string details = string.Join(", ", removedByDef.Select(pair =>
+                pair.Key.defName + " x" + pair.Value));
+            MyLog.Debug("Applied non-stackable stock cap to " + source
+                + "; removed " + totalRemoved + " entries. " + details);
+        }
+    }
+
     [HarmonyPatch]
     internal static class StockGenerator_RandomCountOf_ValueGuard
     {
@@ -52,13 +216,12 @@ namespace Lilly.TraderTradeControl
             if (thingDef == null || thingDef.stackLimit > 1)
                 return;
 
-            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
-            int limit = settings == null ? 5 : System.Math.Max(0, settings.maxUnstackableItemsPerDef);
-            count = System.Math.Min(System.Math.Max(0, count), limit);
+            count = System.Math.Min(System.Math.Max(0, count), TraderTradeControlSettingsLimit.Current);
         }
     }
 
     [HarmonyPatch]
+    [HarmonyPriority(Priority.Last)]
     internal static class ThingSetMaker_TraderStock_NonStackableLimit
     {
         private static MethodBase TargetMethod()
@@ -70,32 +233,69 @@ namespace Lilly.TraderTradeControl
         [HarmonyPostfix]
         private static void Postfix(List<Thing> outThings)
         {
-            if (outThings == null || outThings.Count == 0)
-                return;
+            NonStackableStockLimitUtility.ClampList(
+                outThings, TraderTradeControlSettingsLimit.Current);
+        }
+    }
 
-            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
-            int limit = settings == null ? 5 : System.Math.Max(0, settings.maxUnstackableItemsPerDef);
-            var countsByDef = new Dictionary<ThingDef, int>();
-            int removed = 0;
+    [HarmonyPatch(typeof(TradeShip), nameof(TradeShip.GenerateThings))]
+    [HarmonyPriority(Priority.Last)]
+    internal static class TradeShip_GenerateThings_NonStackableLimit
+    {
+        [HarmonyPostfix]
+        private static void Postfix(TradeShip __instance)
+        {
+            NonStackableStockLimitUtility.ClampOwner(
+                __instance?.GetDirectlyHeldThings(),
+                TraderTradeControlSettingsLimit.Current,
+                __instance?.Goods);
+        }
+    }
 
-            for (int i = outThings.Count - 1; i >= 0; i--)
+    [HarmonyPatch]
+    [HarmonyPriority(Priority.Last)]
+    internal static class SettlementBase_TraderTracker_RegenerateStock_NonStackableLimit
+    {
+        private static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(typeof(SettlementBase_TraderTracker), "RegenerateStock");
+        }
+
+        [HarmonyPostfix]
+        private static void Postfix(SettlementBase_TraderTracker __instance)
+        {
+            NonStackableStockLimitUtility.ClampOwner(
+                __instance?.GetDirectlyHeldThings(),
+                TraderTradeControlSettingsLimit.Current);
+        }
+    }
+
+    [HarmonyPatch]
+    [HarmonyPriority(Priority.Last)]
+    internal static class TradeDeal_AddAllTradeables_NonStackableLimit
+    {
+        private static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(typeof(TradeDeal), "AddAllTradeables", System.Type.EmptyTypes);
+        }
+
+        [HarmonyPrefix]
+        private static void Prefix()
+        {
+            ITrader trader = TradeSession.trader;
+            if (trader is TradeShip ship)
             {
-                Thing thing = outThings[i];
-                if (thing == null || thing.def == null || thing.def.stackLimit > 1)
-                    continue;
-
-                int count = countsByDef.TryGetValue(thing.def, out int previous) ? previous + 1 : 1;
-                countsByDef[thing.def] = count;
-                if (count <= limit)
-                    continue;
-
-                outThings.RemoveAt(i);
-                thing.Destroy(DestroyMode.Vanish);
-                removed++;
+                NonStackableStockLimitUtility.ClampOwner(
+                    ship.GetDirectlyHeldThings(),
+                    TraderTradeControlSettingsLimit.Current,
+                    ship.Goods);
             }
-
-            if (removed > 0)
-                MyLog.Debug("Removed " + removed + " excess non-stackable trader stock entries.");
+            else if (trader is SettlementBase settlement)
+            {
+                NonStackableStockLimitUtility.ClampOwner(
+                    settlement.trader?.GetDirectlyHeldThings(),
+                    TraderTradeControlSettingsLimit.Current);
+            }
         }
     }
 }

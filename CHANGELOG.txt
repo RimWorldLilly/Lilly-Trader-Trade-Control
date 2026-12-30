@@ -1,3 +1,8 @@
+v1.1.16
+- [설정] 전용 Lilly 상인의 은화 최소/최대 생성량을 모드 옵션에서 설정하도록 변경하고 IntRange의 int 오버플로우 상한을 보호.
+- [재고 제한] ThingSetMaker 결과, TradeShip/정착지 재고 생성 후, 거래창 항목 구성 직전에도 ThingDef별 비스택 상한을 재검사.
+- [진단] 상인 분류/TraderKindDef 출처/제거 가능 여부와 비스택 재고 초과를 로그로 점검하고, 기타 상인 즉시 정리 및 현재 재고 상한 재적용 기능 추가.
+
 v1.1.15
 - [수정] 전용 Lilly 상인에 Silver StockGenerator_SingleDef를 추가해 은화 2,000~4,000개를 생성하도록 수정.
 

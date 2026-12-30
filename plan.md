@@ -24,7 +24,7 @@
 
 - 내 상인 이름(기본 Lilly), 방문객, 캐러밴, 궤도, 정착지, 기타 상인 유형별 설정 적용 토글.
 - 이 모드가 정의한 전용 `Lilly_OrbitalTrader`를 모드 옵션 및 개발자 메뉴에서 직접 호출.
-- 전용 상인의 은화 재고를 `StockGenerator_SingleDef`로 2,000~4,000개 생성.
+- 전용 상인의 은화 최소/최대 재고를 Mod Settings에서 설정하고 `StockGenerator_SingleDef`에 적용. 최대 입력은 2,147,483,646.
 - ThingDef 단위 상인 판매/구매 체크를 한 창의 두 열에서 편집.
 - 모든 품목 구매 가능 옵션.
 - Lilly Framework의 좌측 모드 목록 및 계층형 ThingCategoryDef 카테고리 트리.
@@ -63,7 +63,8 @@
 | REQ-14 | 내 상인 식별 | TraderName 완전 일치(대소문자 무시), 기본값 Lilly, 독립 Own 설정 그룹 | [~] |
 | REQ-15 | 기타 상인 물리 제거 | 미분류 ITrader 중 Own 이름 비일치 대상을 객체 종류별 제거 수명주기로 제거 | [~] |
 | REQ-16 | 모드 전용 상인 호출 | 전용 Lilly_OrbitalTrader Def만 생성하며 Mod Settings와 DebugAction에서 같은 호출 로직 사용 | [~] |
-| REQ-17 | 전용 상인 은화 재고 | Silver StockGenerator_SingleDef가 2,000~4,000개를 생성해 거래창 보유 은화가 0으로 고정되지 않음 | [~] |
+| REQ-17 | 전용 상인 은화 재고 | Silver StockGenerator_SingleDef가 설정된 최소/최대 수량을 생성하고 IntRange 상한 오버플로우를 피함 | [~] |
+| REQ-18 | 점검 도구 | 상인 분류/출처/제거 사유와 초과 재고를 로그로 점검하고 수동 정리/상한 재적용 가능 | [~] |
 
 ## 3. 기술 조사 결과
 
@@ -167,6 +168,9 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 | TASK-14 | 미분류 기타 ITrader 실제 객체 제거와 주기 재검사 | [~] |
 | TASK-15 | 모드 전용 Lilly_OrbitalTrader Def 및 모드 옵션/개발자 메뉴 호출 | [~] |
 | TASK-16 | 전용 상인의 Silver StockGenerator_SingleDef 추가 및 수량 설정 | [~] |
+| TASK-17 | 은화 최소/최대 Mod Settings 및 int 상한 보호 | [~] |
+| TASK-18 | 비스택 재고 최종 단계 상한 및 수동 적용 | [~] |
+| TASK-19 | 상인/재고 진단 로그와 수동 기타 상인 정리 | [~] |
 
 ### 필수 테스트
 
@@ -174,16 +178,20 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [ ] 상인 판매와 상인 구매가 반대 방향으로 정확하게 적용되는지 확인.
 - [ ] 모든 품목 구매 가능을 켜고 끈 뒤 개별 선택이 보존되는지 확인.
 - [ ] 시장 가치 0, 음수, 유효값과 countRange 유무를 조합해 재고 수량 검사.
-- [ ] stackLimit=1 품목을 대량 생성하도록 하는 StockGenerator에서 Def별 상한 0/5/변경값 확인.
+- [ ] 타 모드가 추가하는 비스택 ThingDef가 ThingSetMaker, TradeShip, 정착지, 거래창 단계에서도 상한을 넘지 않는지 확인.
+- [ ] 재고 점검 로그가 ThingDef, 수량, 출처 모드를 정확히 표시하는지 확인.
+- [ ] 재고 상한 적용 버튼이 기존 TradeShip/Settlement 재고를 실제로 줄이는지 확인.
 - [ ] trader-side CountHeldBy/CountPostDealFor/TradeShip count가 overflow 상황에서 음수가 아닌지 확인.
 - [ ] Pawn, Caravan, TradeShip, Settlement 및 미분류 ITrader 유형 판별 테스트.
+- [ ] 상인 점검 로그에 런타임 타입, TraderKindDef, 출처 모드, 분류 그룹 및 제거/보존 사유가 표시되는지 확인.
+- [ ] 타 모드 TradeShip이 Orbital 그룹으로 보존되는 이유를 로그에서 확인하고 사용자 기대와 일치하는지 결정.
 - [ ] ITrader.TraderName이 Lilly인 대상이 Own 그룹으로 분류되고 제거 대상에서 보호되는지 확인.
 - [ ] 내 상인 이름 비교가 대소문자를 무시하고 완전 일치하는지 확인.
 - [ ] 기타 ITrader인 WorldObject, PassingShip, Thing이 각 수명주기 API로 월드에서 제거되는지 확인.
 - [ ] 방문객 Pawn, Caravan, TradeShip, Settlement는 기타 상인 제거 설정으로 삭제되지 않는지 확인.
 - [ ] 기타 ITrader 제거를 켠 상태에서 저장 로드 및 제3자 상인 생성 시점에 정리되는지 확인.
 - [ ] 옵션 버튼과 개발자 메뉴가 전용 Lilly_OrbitalTrader만 호출하고 바닐라/제3자 상인을 생성하지 않는지 확인.
-- [ ] 호출된 전용 상인의 Gear/거래창에서 Silver가 2,000~4,000개로 표시되고 0으로 고정되지 않는지 확인.
+- [ ] 전용 상인의 거래창 은화가 설정된 최소/최대 범위로 표시되고 int.MaxValue 입력이 차단되는지 확인.
 - [ ] 동일 맵에 Lilly_OrbitalTrader가 있을 때 중복 호출이 차단되는지 확인.
 - [ ] 통신 단말기/무역 비콘이 없는 맵에서 호출이 안전하게 거부되는지 확인.
 - [ ] 호출된 TradeShip이 Own 그룹으로 분류되고 기타 상인 제거 대상에서 보호되는지 확인.
@@ -226,6 +234,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 인게임 기능 테스트: 미실행.
 - 게임 로드 및 인게임 UI·거래 기능 테스트는 미실행이며 별도 검증이 필요.
 - 모드 전용 `Lilly_OrbitalTrader` 정의와 모드 옵션/개발자 메뉴 호출 기능을 추가했으며 Windows/.NET SDK 10 Release 빌드와 DLL 자동 커밋이 CI에서 성공함. [CI run 52714769673](https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52714769673).
-- 전용 상인 Def에 Silver StockGenerator_SingleDef를 추가해 2,000~4,000 은화를 생성하도록 수정함. CI 빌드와 실제 게임 내 보유량 표시는 별도 검증 대상.
+- 전용 상인 Def에 Silver StockGenerator_SingleDef를 추가하고 Mod Settings에서 최소/최대 생성량을 조절하도록 수정함. 실제 게임 내 보유량 표시는 별도 검증 대상.
+- 상인 점검/재고 점검 로그와 기타 상인 즉시 정리/상한 재적용 버튼을 추가함. CI 빌드와 실제 게임 내 검증은 별도 대상.
 - 게임 내 상인 호출 및 거래 동작은 아직 테스트하지 않음.
 - 다음 우선 작업: 전용 Lilly 상인 호출, Own 이름 분류와 미분류 상인 실제 제거를 인게임에서 검증하고, Framework 트리 UI·거래 방향·상인 유형·오버플로우·비스택 상한도 테스트.
