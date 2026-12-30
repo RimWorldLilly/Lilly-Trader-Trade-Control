@@ -52,7 +52,7 @@
 - 전체 보기에서 개별 항목 체크가 바뀌면 전체 목록을 재생성하지 않는다. 거래 상태 필터가 활성화된 경우에만 결과 목록을 갱신한다.
 - 사용자 실행 진단 결과와 버튼 실행 기록은 `Config/LillyTraderTradeControl/ButtonActions.log`에 기록하고 일반 런타임/오류 로그는 Player.log를 사용한다.
 - 설정 변경은 `TraderTradeControlMod.WriteSettings()`에서 활성 `TraderTradeControlSettings.Mod` 연결을 검증한 뒤 `settings.NormalizeForSave()` 및 `settings.Write()`로 즉시 저장한다. 품목 관리 창의 개별/일괄 편집 직후와 `PostClose()`에서도 저장한다. 저장 예외는 Player.log에 기록하며 조용히 무시하지 않는다.
-- 전용 TraderKindDef는 XML에서 Silver만 바닐라 StockGenerator로 생성한다. 상품은 LillyTraderStockCacheWorldComponent가 기존 판매 허용 설정과 Root/기술 수준 조건을 이용해 준비한다. 바닐라 TraderStock pipeline을 통하지 않는 상품은 메인 스레드에서 StockGeneratorUtility.TryMakeForStock 및 Thing.PostGeneratedForTrader를 직접 수행한다. 상인 호출 시에는 준비된 ThingOwner만 TradeShip으로 이전한다.
+- 전용 TraderKindDef XML에는 Silver를 실제 생성하는 StockGenerator_SingleDef와, Root 상품의 HandlesThingDef 판정만 제공하고 GenerateThings에서는 yield break하는 StockGenerator_LillyRootCategory를 둔다. RimWorld 1.7의 TraderKindDef.WillTrade는 StockGenerators의 HandlesThingDef 결과를 확인하므로 이 등록용 생성기를 제거하면 캐시에 들어 있는 상품도 거래 불가로 판정된다. 실제 상품은 LillyTraderStockCacheWorldComponent가 기존 판매 허용 설정과 Root/기술 수준 조건으로 준비한다. 상품 생성은 메인 스레드에서 StockGeneratorUtility.TryMakeForStock 및 Thing.PostGeneratedForTrader를 직접 수행하고, 상인 호출 시에는 준비된 ThingOwner만 TradeShip으로 이전한다.
 - 창을 닫았다 다시 열거나 검색/필터를 변경해도 선택 데이터는 ModSettings의 DefName 예외 목록에서 유지한다.
 
 ## 코드 책임
@@ -67,6 +67,7 @@
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
 | TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |
 | LillyTraderStockCacheWorldComponent.cs | Root 후보 분할 스캔, 순수 데이터 백그라운드 계획, 메인 스레드 분할 생성, 저장 가능한 재고 캐시 및 TradeShip 인계 |
+| StockGenerator_LillyRootCategory.cs | 재고를 생성하지 않고 WillTrade용 Root 판매 가능 ThingDef만 등록 |
 | OverflowGuardPatches.cs | trader-side 집계 수량 오버플로우 방어 |
 | TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃, Own 식별 이름, 제거 및 호출 버튼 |
 | Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 전용 궤도 TraderKindDef 및 Root 전체 ThingCategory 계층 재고 생성기 |

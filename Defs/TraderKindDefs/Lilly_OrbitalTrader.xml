@@ -12,6 +12,10 @@
         <thingDef>Silver</thingDef>
         <countRange>2000~4000</countRange>
       </li>
+      <li Class="Lilly.TraderTradeControl.StockGenerator_LillyRootCategory">
+        <categoryDef>Root</categoryDef>
+        <maxTechLevelBuy>Archotech</maxTechLevelBuy>
+      </li>
     </stockGenerators>
   </TraderKindDef>
 </Defs>

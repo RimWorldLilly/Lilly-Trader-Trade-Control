@@ -7,6 +7,7 @@ v1.2.55
 - [안정성] 캐시를 TradeShip으로 일부만 이전한 실패 경로에서는 남은 캐시를 폐기하고 재생성해 부분 재고 재사용을 방지.
 - [문서] 상품 가치 설정, 무가치 상품 처리, 사전 생성 및 호출 제한을 README/AI_WORK_GUIDE/plan에 반영.
 - [빌드] Windows/.NET SDK 10 CI 빌드 및 Assemblies DLL 자동 커밋 성공 (run 52765966478; DLL commit 64070897).
+- [호환성] TraderKindDef.WillTrade가 StockGenerators의 HandlesThingDef를 요구하므로, 실제 재고를 생성하지 않는 Root 상품 등록용 StockGenerator를 XML에 유지.
 
 v1.1.52
 - [설정 저장 수정] TraderTradeControlMod.WriteSettings에서 활성 ModSettings 객체의 연결을 확인하고 NormalizeForSave 후 settings.Write()로 직접 기록. 저장 예외는 Player.log에 출력.

@@ -60,7 +60,7 @@ RimWorld 1.7에서 상인별 거래 품목과 재고 생성을 관리하는 모�
 
 ## 모드 전용 Lilly 상인 호출
 
-- 이 모드는 `Lilly_OrbitalTrader`라는 전용 `TraderKindDef`를 정의합니다. 바닐라 상인 종류를 무작위로 선택하지 않습니다.
+- 이 모드는 `Lilly_OrbitalTrader`라는 전용 `TraderKindDef`를 정의합니다. 바닐라 상인 종류를 무작위로 선택하지 않습니다. XML의 상품 StockGenerator는 상품 재고를 생성하지 않고 `TraderKindDef.WillTrade`가 Root 상품을 거래 가능하다고 판정하도록 Def만 등록합니다. 실제 상품은 사전 준비 캐시에서만 인계합니다.
 - 은화는 별도 `StockGenerator_SingleDef`로 생성하며 최소/최대량을 독립적으로 설정합니다. 상품 재고 가치 목표에는 은화를 포함하지 않습니다.
 - 상품 재고 목표 시장 가치는 기본 최소 30,000, 최대 60,000입니다. 호출 전에 이 범위에서 목표를 정하고 실제 생성된 각 Thing의 `MarketValue × stackCount`를 합산합니다. 재고 생성은 목표값의 110%를 넘기지 않으며, 후보 부족이나 생성 실패로 목표에 미달하면 실제 가치를 로그에 기록합니다.
 - 상품 후보는 전체 `Root` ThingCategory 계층에서 수집하되 `TraderCanSell`, Archotech 기술 제한 및 거래 품목 관리의 기존 **상인 판매 허용 상태**를 모두 통과해야 합니다. 판매 허용 목록은 별도로 복제하거나 새로 관리하지 않습니다.

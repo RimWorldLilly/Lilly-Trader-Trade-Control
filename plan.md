@@ -362,3 +362,9 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [x] ThingDef별 최대 8스택 및 전체 재고 최대 500스택 생성 상한으로 틱당 생성량을 제한한다.
 - [x] 기존 판매 거부 목록을 스캔 시작 시 HashSet으로 복사해 후보 필터링 비용을 줄인다.
 - [x] 캐시 인계가 부분 실패하면 잔여 캐시를 폐기하고 재생성해 부분 재고를 다음 호출에 재사용하지 않는다.
+
+### TraderKindDef 거래 가능 판정 호환성 보완
+
+- [x] RimWorld 1.7 `TraderKindDef.WillTrade(ThingDef)`가 `stockGenerators[].HandlesThingDef`를 통해 거래 허용 여부를 판정하는 것을 확인.
+- [x] 전용 XML에 재고를 생성하지 않는 `StockGenerator_LillyRootCategory`를 유지해 Root 판매 가능 상품 Def를 등록하고, 실제 상품 생성은 사전 캐시에만 맡김.
+- [ ] 인게임 거래창에서 캐시 상품이 모두 거래 가능 상태로 표시되는지 확인.
