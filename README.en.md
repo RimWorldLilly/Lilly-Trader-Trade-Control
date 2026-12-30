@@ -1,0 +1,67 @@
+# Lilly Trader Trade Control
+
+A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
+
+## Features
+
+- Independently enable or disable rule application for visitor, caravan, orbital, settlement, and other traders.
+- Edit **Trader Sells** and **Trader Buys** in separate columns of one item-management window.
+- **Trader can buy all items** bypasses the per-item buy selection while preserving the saved individual selections.
+- Configure a numeric per-ThingDef generation limit for non-stackable items. The default is 5.
+- Avoid price-based count calculations when market value is zero or negative.
+- Calculate trader-side aggregates using long; negative or out-of-int-range results are treated as int.MaxValue.
+
+## How to use
+
+1. Open Options > Mod Settings > Lilly Trader Trade Control.
+2. Select the trader groups to which the settings should apply.
+3. Enter the maximum number of generated non-stackable items. A value of 0 disables non-stackable stock generation.
+4. Open **Manage Trade Items** and edit the two trade permissions for each ThingDef.
+5. Use the view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
+6. Apply bulk allow/deny operations to the currently filtered search results.
+
+Settings are persisted through ModSettings. Searching and changing the view filter do not reset item selections.
+
+## Trade directions
+
+| Column | Meaning |
+|---|---|
+| Trader Sells | The player may buy this item from a trader |
+| Trader Buys | The player may sell this item to a trader |
+
+Trader Sells adds a restriction to the existing TraderKindDef/StockGenerator stock. Enabling an item does not inject it into a trader whose original stock generators do not generate or handle it.
+
+Trader Buys preserves vanilla market-value, category, freshness, biocoding, faction, and other validity checks. The all-items option can bypass the per-item selection and vanilla Tradeability flag, but does not bypass the remaining trade safety checks.
+
+## Non-stackable and valueless items
+
+- The non-stackable cap applies per ThingDef in generated trader stock.
+- The default is 5 and the value is editable through an integer field.
+- When there is no explicit count range and market value is not positive, the mod does not derive a quantity from price.
+- Both the stock-generation utility and the final TraderStock output are guarded.
+
+## Overflow handling
+
+Trader-side aggregate counts are saturated at the maximum integer value when the long sum exceeds the int range or wraps to a negative result. The trader-specific guard does not alter colony-side inventory counts.
+
+## Remove Other Traders option
+
+The current implementation excludes unclassified ITrader implementations from participating in the trade item list. It does not forcibly despawn or delete existing Pawns, caravans, or world objects. Whether physical entity removal is required remains an explicit design item in plan.md.
+
+## Compatibility and limitations
+
+- Target: RimWorld 1.7
+- Required dependency: Harmony 3.0
+- GTG Trader Core is an architectural reference only. It is not a required dependency and no GTG DLL/source is bundled.
+- Third-party ITrader implementations may be classified as Other.
+- Build and in-game trade tests are not yet marked complete. See plan.md for verification status.
+
+## Development
+
+- [AI work guide](AI_WORK_GUIDE.md)
+- [Development plan and test tracking](plan.md)
+- [RimWorldModBase shared rules](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)
+
+## License
+
+GNU General Public License v3.0 only (GPL-3.0-only). Copyright (C) 2026 Lilly. See the repository LICENSE file.

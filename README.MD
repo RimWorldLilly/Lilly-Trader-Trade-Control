@@ -1,0 +1,15 @@
+[AI 작업 가이드](AI_WORK_GUIDE.md) | [공통 개발 지침](https://github.com/RimWorldLilly/RimWorldModBase/blob/master/README.MD)
+
+[한국어](README.ko.md) | [English](README.en.md)
+
+# Lilly Trader Trade Control
+
+RimWorld 1.7 상인의 거래 품목과 재고 생성을 제어하는 모드입니다.
+
+- 상인 종류별 거래 규칙 적용
+- 한 목록에서 상인 판매 및 상인 구매 허용 여부 편집
+- 상인 전체 구매 허용 옵션
+- 비스택 품목 생성 상한
+- 상인 재고 수량 오버플로우 방어
+
+상세 내용은 언어별 README를 참조하세요. 초기 구현 및 미검증 항목은 plan.md에 기록합니다.

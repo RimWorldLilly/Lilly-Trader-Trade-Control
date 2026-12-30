@@ -1,0 +1,188 @@
+# Lilly Trader Trade Control 개발 계획
+
+## 계획서 관리
+
+| 항목 | 값 |
+|---|---|
+| 계획 상태 | [~] 초기 구성 및 1차 구현 |
+| 최종 갱신일 | 2026-12-30 |
+| 모드 이름 | Lilly Trader Trade Control |
+| GitHub 저장소 | https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control |
+| PackageId | Lilly.TraderTradeControl |
+| 기본 브랜치 | main |
+| 대상 게임 | RimWorld 1.7 |
+| 빌드 환경 | .NET SDK 10 |
+| 현재 단계 | 프로젝트 골격 및 핵심 기능 1차 구현 |
+
+상태: [ ] 미착수 · [~] 진행 중 · [?] 조사/결정 필요 · [x] 구현 및 필수 검증 완료 · [!] 차단
+
+## 1. 목적 및 범위
+
+상인 유형별 거래 허용 품목을 설정하고, 상인 재고 생성의 비정상적인 수량 및 int 오버플로우를 방어한다.
+
+### 포함
+
+- 방문객, 캐러밴, 궤도, 정착지, 기타 상인 유형별 설정 적용 토글.
+- ThingDef 단위 상인 판매/구매 체크를 한 창의 두 열에서 편집.
+- 모든 품목 구매 가능 옵션.
+- 검색 및 선택됨/선택 안 됨 보기 필터.
+- 현재 검색 결과 대상 판매/구매 일괄 허용/해제.
+- 비스택 품목 ThingDef별 최대 생성 개수, 기본 5, 정수 입력.
+- 가격 가치가 없는 품목에 대한 안전한 수량 계산.
+- trader-side 자산 합산을 long으로 처리하고 음수/범위 초과 값을 int.MaxValue로 포화.
+- 기타 상인의 거래 항목 제외 옵션.
+
+### 제외/별도 결정
+
+- 선택된 판매 품목을 원래 StockGenerator가 생성하지 않는 상인에게 강제로 재고 추가하지 않는다.
+- 구매 필터는 PlayerSellableNow의 신선도, 생체 인증, 소유 진영 등 나머지 안전 조건을 보존한다.
+- 기타 상인 제거는 현재 거래 품목에서 미분류 ITrader를 제외하는 구현이다. 월드 Pawn/Caravan/Settlement를 물리적으로 삭제하거나 despawn하지 않는다. 사용자가 이 의미까지 요구하는 것인지는 [?] 미해결.
+- GTG Trader Core는 구조 참고만 하며 바이너리나 코드 복사, 필수 의존성 추가를 하지 않는다.
+
+## 2. 사용자 요구사항 및 수용 기준
+
+| ID | 요구사항 | 수용 기준 | 상태 |
+|---|---|---|---|
+| REQ-01 | 상인 유형별 적용 토글 | 방문객/캐러밴/궤도/정착지/기타가 서로 독립적으로 켜지고 꺼짐 | [~] |
+| REQ-02 | 상인 판매 품목 선택 | 선택 해제 품목은 trader goods/거래 가능 표시에서 제외 | [~] |
+| REQ-03 | 상인 구매 품목 선택 | 선택한 ThingDef만 플레이어의 판매 후보로 등록 | [~] |
+| REQ-04 | 모든 품목 구매 가능 | 켜면 개별 구매 필터를 무시하고, 선택 데이터는 보존 | [~] |
+| REQ-05 | 비스택 품목 상한 | stackLimit <= 1인 ThingDef마다 기본 5개 제한, 0은 생성하지 않음 | [~] |
+| REQ-06 | 무가치 품목 수량 | market value <= 0이고 countRange도 없으면 가격 나눗셈 없이 생성량 0 | [~] |
+| REQ-07 | 자산 오버플로우 | trader-side 합산에 음수/범위 초과 결과가 노출되지 않고 int.MaxValue 처리 | [~] |
+| REQ-08 | 기타 상인 제거 | 기타 ITrader의 거래 항목을 제외; 실제 월드 개체 삭제는 미포함 | [~] |
+| REQ-09 | 별도 품목 창 | 수백/수천 항목을 별도 창에서 스크롤·검색/관리 | [~] |
+| REQ-10 | 단일 품목 행에 판매/구매 | 판매·구매 탭 분리 없이 각 ThingDef 행에 체크 열 2개 | [~] |
+| REQ-11 | 일괄 체크 | 현재 표시 항목에 판매/구매 각각 허용 및 해제 가능 | [~] |
+| REQ-12 | 선택 상태 검색 필터 | 전체/판매 선택/판매 미선택/구매 선택/구매 미선택 | [~] |
+| REQ-13 | 비스택 상한 숫자 입력 | 슬라이더가 아닌 정수 필드, 기본값 5 | [~] |
+
+## 3. 기술 조사 결과
+
+### 바닐라 거래 API
+
+- TraderKindDef.WillTrade(ThingDef): 해당 trader stock generator가 ThingDef를 취급하는지 판정.
+- TradeDeal.AddAllTradeables(): ITrader.ColonyThingsWillingToBuy에서 플레이어측 판매 후보를 추가하고, ITrader.Goods에서 trader측 재고를 추가.
+- TradeDeal.AddToTradeables(Thing, Transactor): Colony/Trader 쪽 Thing을 거래 목록으로 결합.
+- TradeUtility.EverPlayerSellable(ThingDef): 기본 거래 가능성, market value 및 ThingCategory 검사.
+- TradeUtility.PlayerSellableNow(Thing, ITrader): 신선도, 생체 인증, 소유 진영 및 기타 실시간 제한을 추가 검사.
+- Tradeable.CountHeldBy(Transactor): 여러 Thing.stackCount를 int로 더하는 경로.
+- Tradeable.CountPostDealFor(Transactor): 거래 후 보유 수량을 int로 계산.
+- ThingOwner.TotalStackCount / TotalStackCountOfDef: ThingOwner 안의 stackCount 합산.
+- TradeShip.CountHeldOf 및 ChangeCountHeldOf: 선박의 개별 재고 보유량 및 변경.
+
+근거: RimWorldLib Assembly-CSharp 소스 및 첨부 GTG Trader Core DLL 분석.
+
+### GTG 구조 참고
+
+GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·고정 Def 후보, 유효성 검사, 후보 캐시, 가중치 선택, 비스택 수량 방어를 조사했다. 이 저장소에서는 사용 목적에 필요한 수량 보호와 거래 필터만 독립 구현한다. GTG DLL은 배포물로 포함하지 않는다.
+
+## 4. UI 설계
+
+### 기본 Mod Settings
+
+- 상단: 방문객, 캐러밴, 궤도, 정착지, 기타 상인 적용 토글.
+- 중단: 상인이 모든 품목 구매 가능, 기타 상인 제거.
+- 숫자 입력: 비스택 품목 최대 생성 개수 (기본 5).
+- 하단: 별도 거래 품목 관리 창 열기.
+- 검색 목록 전체를 기본 Mod Settings 창에 넣지 않는다.
+
+### 거래 품목 관리 창
+
+- 단일 목록: 품목 / 출처 모드 / 상인 판매 / 상인 구매.
+- 검색 입력 왼쪽에 검색 : 표시.
+- 보기 필터: 전체, 판매 선택됨, 판매 선택 안 됨, 구매 선택됨, 구매 선택 안 됨.
+- 판매/구매 체크박스는 같은 행에 배치.
+- 명령 영역: 현재 표시 항목 판매 허용/해제, 구매 허용/해제.
+- 검색/필터는 표시만 변경하고 DefName 기반 설정 데이터를 지우지 않는다.
+- 가상 스크롤 방식으로 보이는 행 중심 렌더링.
+
+## 5. 구현 구조
+
+| 파일 | 책임 |
+|---|---|
+| TraderTradeControlMod.cs | 모드 진입, Settings, Harmony 시작 |
+| TraderTradeControlSettings.cs | 유형별 토글과 DefName 선택 예외 저장 |
+| TraderTypeResolver.cs | ITrader 유형 판별 |
+| TradeFilterManager.cs | 방향별 거래 허용 판단 |
+| TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
+| TraderStockGuardPatches.cs | 무가치 수량 및 비스택 재고 제한 |
+| OverflowGuardPatches.cs | trader-side 수량 합계 보호 |
+| TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃 |
+| TradeItemsWindow.cs | 별도 대량 품목 UI |
+| MyLog.cs | Verse.Log 기반 로깅 |
+
+### 유형 판별 가정
+
+- Pawn trader → 방문객
+- Caravan → 캐러밴
+- TradeShip → 궤도
+- Settlement → 정착지
+- 알 수 없는 ITrader 구현 → 기타
+
+실제 게임 실행 및 타 모드 거래 UI에서 유형이 이 가정과 일치하는지 검증해야 한다.
+
+## 6. 저장 데이터
+
+- 유형별 관리 토글은 ModSettings bool로 저장.
+- 판매 금지는 ThingDef.defName 리스트로 저장하며, 기본은 허용.
+- 구매 허용/거부 예외는 ThingDef.defName 리스트로 저장. 예외가 없는 항목의 기본은 ThingDef.tradeability.PlayerCanSell().
+- 모든 품목 구매 가능은 별도 bool이며, 개별 예외 목록을 삭제하지 않는다.
+- 비스택 상한은 정수이며 기본값 5, 최소 0.
+- 삭제되거나 모드가 제거한 DefName은 조회 시 무시하고 설정 저장 데이터는 안전하게 유지한다.
+
+## 7. 작업 및 테스트 계획
+
+| ID | 작업 | 상태 |
+|---|---|---|
+| TASK-01 | 저장소, README, AI_WORK_GUIDE, About, LICENSE, CHANGELOG 생성 | [x] |
+| TASK-02 | Source csproj, Build.bat, .NET 10 CI 추가 | [x] |
+| TASK-03 | ModSettings 및 거래 방향별 모델 | [~] |
+| TASK-04 | 기본 옵션 및 별도 품목 UI | [~] |
+| TASK-05 | TradeDeal/TradeUtility/TraderKindDef 거래 패치 | [~] |
+| TASK-06 | 무가치 수량 및 비스택 재고 상한 | [~] |
+| TASK-07 | long 기반 trader asset 합계 및 TradeShip 보호 | [~] |
+| TASK-08 | 다른 모드 ITrader 분류 및 기타 상인 제거 동작 확정 | [?] |
+| TASK-09 | .NET SDK 10 Release 컴파일 | [ ] |
+| TASK-10 | 새 세이브/기존 세이브/상인 유형별 게임 내 거래 테스트 | [ ] |
+| TASK-11 | 대량 ThingDef UI 성능 및 작은 창 크기 테스트 | [ ] |
+
+### 필수 테스트
+
+- [ ] 각 상인 유형을 한 종류씩 활성/비활성해 다른 유형에 영향이 없는지 확인.
+- [ ] 상인 판매와 상인 구매가 반대 방향으로 정확하게 적용되는지 확인.
+- [ ] 모든 품목 구매 가능을 켜고 끈 뒤 개별 선택이 보존되는지 확인.
+- [ ] 시장 가치 0, 음수, 유효값과 countRange 유무를 조합해 재고 수량 검사.
+- [ ] stackLimit=1 품목을 대량 생성하도록 하는 StockGenerator에서 Def별 상한 0/5/변경값 확인.
+- [ ] trader-side CountHeldBy/CountPostDealFor/TradeShip count가 overflow 상황에서 음수가 아닌지 확인.
+- [ ] Pawn, Caravan, TradeShip, Settlement 및 미분류 ITrader 테스트.
+- [ ] 검색/필터/일괄 체크가 수백~수천 항목에서 반응하는지 확인.
+- [ ] 저장 후 재시작하고 DefName 선택 및 숫자 설정이 유지되는지 확인.
+- [ ] GitHub Actions 빌드 및 생성 DLL 결과 확인.
+
+## 8. 미해결 사항 및 위험
+
+| ID | 내용 | 영향 | 다음 확인 |
+|---|---|---|---|
+| OPEN-01 | 기타 상인 제거가 거래 제외인지 월드 개체 삭제인지 최종 의미 미확정 | 실제 제거 범위에 따라 생성/월드 패치가 달라짐 | 현재는 거래 항목 제외만 구현 |
+| OPEN-02 | 모든 타 모드 ITrader의 실제 런타임 구현 타입 | 기타 유형 오분류 가능 | 호환성 모드 조합에서 타입 조사 |
+| OPEN-03 | 모든 trader inventory 저장 경로의 합계 메서드 | 일부 제3자 상인 자산 계산은 별도 보호 필요 | 재현 로그와 스택 보유자 타입 확인 |
+| OPEN-04 | 원래 StockGenerator가 생성하지 않는 판매 품목도 강제 생성해야 하는지 | 품목 허용과 신규 재고 주입은 서로 다른 기능 | 현재는 기존 generator의 재고만 제한 |
+
+## 9. 결정 이력
+
+| 날짜 | 결정 |
+|---|---|
+| 2026-12-30 | 판매/구매를 같은 품목 행의 두 체크 열로 관리하고 별도 창으로 분리 |
+| 2026-12-30 | 모든 품목 구매 가능은 상인이 플레이어에게서 구매하는 방향 |
+| 2026-12-30 | 비스택 ThingDef별 최대 생성 개수 기본값 5, 숫자 입력 |
+| 2026-12-30 | 음수 trader asset aggregate는 오버플로우로 간주해 int.MaxValue로 처리 |
+| 2026-12-30 | GTG Trader Core는 구조 참고만 하며 의존성 또는 바이너리 포함을 하지 않음 |
+
+## 10. 현재 상태
+
+- 저장소 초기 문서/프로젝트/코드 골격 작성.
+- 빌드: 미실행.
+- 게임 로드: 미실행.
+- 인게임 기능 테스트: 미실행.
+- 다음 우선 작업: CI 빌드 결과와 실제 RimWorld 1.7 참조 API를 검증하고 컴파일/런타임 오류 수정.

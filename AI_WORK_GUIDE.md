@@ -1,0 +1,64 @@
+# AI_WORK_GUIDE — Lilly Trader Trade Control
+
+## 프로젝트 기준
+
+- RimWorld 1.7 전용 C# 모드.
+- 저장소: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control
+- 기본 브랜치: main. 별도 요청이 없는 한 새 브랜치를 만들지 않고 main에 직접 반영한다.
+- 프로젝트: Source/LillyTraderTradeControl.csproj
+- AssemblyName: LillyTraderTradeControl
+- RootNamespace: Lilly.TraderTradeControl
+- PackageId: Lilly.TraderTradeControl
+- Harmony ID: Lilly.TraderTradeControl
+- 필수 의존성: Harmony 3.0 (brrainz.harmony)
+- 라이선스: 자체 작성 코드 GPL-3.0-only. GTG Trader Core는 참고만 했으며 해당 바이너리/코드를 저장소에 포함하지 않는다.
+
+## 핵심 설계
+
+- 상인 종류별 관리 토글: 방문객 Pawn, Caravan, TradeShip(궤도), Settlement, 기타 ITrader.
+- 거래 품목 창은 단일 목록이며 ThingDef마다 상인 판매와 상인 구매를 두 열로 편집한다.
+- 판매/구매는 서로 다른 방향이다. 상인 판매는 trader stock 쪽을 제한하고, 상인 구매는 플레이어 쪽의 판매 가능 목록을 제한한다.
+- 모든 품목 구매 가능 옵션은 개별 구매 선택을 우회하되, PlayerSellableNow의 신선도·생체 인증·진영 등 나머지 안전 조건을 보존한다.
+- 구매 목록의 기본 선택 상태는 vanilla Tradeability.PlayerCanSell()을 반영한다. 명시적 허용/거부 예외는 DefName으로 저장한다.
+- 비스택 품목 상한은 ThingDef별로 적용한다. 기본값 5, 0은 생성 금지.
+- 가격 기반 수량 계산에서 시장 가치가 양수가 아니고 명시적 수량 범위도 없으면 가격으로 수량을 산출하지 않는다.
+- trader-side aggregate count는 long으로 누산하고 결과가 음수 또는 int 범위 초과면 int.MaxValue로 포화한다.
+
+## UI 규칙
+
+- Options > Mod Settings에는 상인 유형, 기타 상인 제외, 모든 품목 구매 가능, 비스택 숫자 입력과 별도 품목 관리 창 진입만 둔다.
+- 거래 품목 창은 탭을 분리하지 않고 판매/구매 두 체크 열을 한 목록에 둔다.
+- 검색 입력 왼쪽에 반드시 검색 : 라벨을 둔다.
+- 보기 필터: 전체, 판매 선택됨, 판매 선택 안 됨, 구매 선택됨, 구매 선택 안 됨.
+- 일괄 허용/해제는 현재 검색 및 보기 필터 결과에 적용하고 적용 범위를 명시한다.
+- 목록 항목은 버튼 스타일이 아니라 일반 행과 체크박스로 표시한다.
+- 대량 목록은 검색 결과를 캐시하고 스크롤 뷰에서 보이는 행만 렌더링한다.
+- 창을 닫았다 다시 열거나 검색/필터를 변경해도 선택 데이터는 ModSettings의 DefName 예외 목록에서 유지한다.
+
+## 코드 책임
+
+| 파일 | 책임 |
+|---|---|
+| TraderTradeControlMod.cs | 모드 진입, ModSettings 로드, Harmony 초기화 |
+| TraderTradeControlSettings.cs | 상인 그룹/품목 예외/수량 설정 저장 |
+| TraderTypeResolver.cs | 활성 ITrader 런타임 유형 판별 |
+| TradeFilterManager.cs | 방향별 거래 허용 판단 |
+| TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
+| TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |
+| OverflowGuardPatches.cs | trader-side 집계 수량 오버플로우 방어 |
+| TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃 |
+| TradeItemsWindow.cs | 별도 대량 품목 관리 UI |
+| MyLog.cs | Verse.Log 기반 로깅 및 Debug 설정 연결 |
+
+## 검증 주의
+
+- API 시그니처의 조사 근거는 RimWorld 1.7 RimWorldLib의 Assembly-CSharp 소스와 프로젝트 참조 DLL이다. 실제 CI 빌드 및 게임 테스트는 별도로 해야 한다.
+- 실제 거래창의 ITrader 구현 타입이 예상과 다르면 TraderTypeResolver를 수정하고 각 유형의 테스트를 갱신한다.
+- removeOtherTraders는 현재 미분류 ITrader의 거래 항목을 제외한다. 월드 개체 despawn/delete 기능으로 오해하지 않는다. 사용자가 실제 개체 삭제를 원하면 안전 범위와 대상 생성 경로를 추가로 설계한다.
+- stock generator가 TraderStock 외 경로로 품목을 추가하는 경우 final trade list guard가 적용되는지 확인한다.
+- 로그는 MyLog/Verse.Log를 사용한다. UnityEngine.Debug.Log 및 Harmony FileLog를 일반 게임 로그로 쓰지 않는다.
+- 구현 완료, 컴파일 성공, 게임 로드 성공, 인게임 기능 테스트 성공을 구분해 기록한다.
+
+## 공통 지침
+
+모든 작업 전에 RimWorldModBase README.MD 및 관련 .agents/skills 문서를 확인한다. 기능 변경은 plan.md와 CHANGELOG를 같은 커밋에서 갱신하고 About modVersion의 PATCH를 main 누적 커밋 수와 맞춘다.

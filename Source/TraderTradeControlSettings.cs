@@ -1,0 +1,151 @@
+using System.Collections.Generic;
+using RimWorld;
+using Verse;
+
+namespace Lilly.TraderTradeControl
+{
+    public sealed class TraderTradeControlSettings : ModSettings
+    {
+        public bool applyToVisitorTraders = true;
+        public bool applyToCaravanTraders = true;
+        public bool applyToOrbitalTraders = true;
+        public bool applyToSettlementTraders = true;
+        public bool applyToOtherTraders;
+
+        public bool allowAllItemsPurchasable;
+        public bool removeOtherTraders;
+        public bool debugLogging;
+        public int maxUnstackableItemsPerDef = 5;
+
+        // Selling is enabled by default; this list stores explicit exclusions.
+        public List<string> deniedTraderSellDefs = new List<string>();
+
+        // Buying defaults to vanilla PlayerCanSell; these lists store exceptions.
+        public List<string> deniedTraderBuyDefs = new List<string>();
+        public List<string> allowedTraderBuyDefs = new List<string>();
+
+        public bool IsTraderGroupEnabled(TraderGroup group)
+        {
+            switch (group)
+            {
+                case TraderGroup.Visitor: return applyToVisitorTraders;
+                case TraderGroup.Caravan: return applyToCaravanTraders;
+                case TraderGroup.Orbital: return applyToOrbitalTraders;
+                case TraderGroup.Settlement: return applyToSettlementTraders;
+                case TraderGroup.Other: return applyToOtherTraders;
+                default: return false;
+            }
+        }
+
+        public bool IsTraderSellAllowed(ThingDef def)
+        {
+            return def != null && !Contains(deniedTraderSellDefs, def.defName);
+        }
+
+        public bool IsTraderBuyAllowed(ThingDef def)
+        {
+            if (def == null)
+                return false;
+            if (allowAllItemsPurchasable)
+                return true;
+            if (Contains(allowedTraderBuyDefs, def.defName))
+                return true;
+            return def.tradeability.PlayerCanSell() && !Contains(deniedTraderBuyDefs, def.defName);
+        }
+
+        public bool HasTraderBuyOverrides =>
+            deniedTraderBuyDefs.Count > 0 || allowedTraderBuyDefs.Count > 0;
+
+        public void SetTraderSellAllowed(ThingDef def, bool allowed)
+        {
+            if (def != null)
+                SetContains(deniedTraderSellDefs, def.defName, !allowed);
+        }
+
+        public void SetTraderBuyAllowed(ThingDef def, bool allowed)
+        {
+            if (def == null)
+                return;
+
+            if (allowed)
+            {
+                Remove(deniedTraderBuyDefs, def.defName);
+                if (!def.tradeability.PlayerCanSell())
+                    Add(allowedTraderBuyDefs, def.defName);
+                else
+                    Remove(allowedTraderBuyDefs, def.defName);
+            }
+            else
+            {
+                Remove(allowedTraderBuyDefs, def.defName);
+                if (def.tradeability.PlayerCanSell())
+                    Add(deniedTraderBuyDefs, def.defName);
+                else
+                    Remove(deniedTraderBuyDefs, def.defName);
+            }
+        }
+
+        public void SetTraderSellAllowedForAll(IEnumerable<ThingDef> defs, bool allowed)
+        {
+            if (defs == null) return;
+            foreach (ThingDef def in defs)
+                SetTraderSellAllowed(def, allowed);
+        }
+
+        public void SetTraderBuyAllowedForAll(IEnumerable<ThingDef> defs, bool allowed)
+        {
+            if (defs == null) return;
+            foreach (ThingDef def in defs)
+                SetTraderBuyAllowed(def, allowed);
+        }
+
+        public override void ExposeData()
+        {
+            base.ExposeData();
+            Scribe_Values.Look(ref applyToVisitorTraders, "applyToVisitorTraders", true);
+            Scribe_Values.Look(ref applyToCaravanTraders, "applyToCaravanTraders", true);
+            Scribe_Values.Look(ref applyToOrbitalTraders, "applyToOrbitalTraders", true);
+            Scribe_Values.Look(ref applyToSettlementTraders, "applyToSettlementTraders", true);
+            Scribe_Values.Look(ref applyToOtherTraders, "applyToOtherTraders", false);
+            Scribe_Values.Look(ref allowAllItemsPurchasable, "allowAllItemsPurchasable", false);
+            Scribe_Values.Look(ref removeOtherTraders, "removeOtherTraders", false);
+            Scribe_Values.Look(ref debugLogging, "debugLogging", false);
+            Scribe_Values.Look(ref maxUnstackableItemsPerDef, "maxUnstackableItemsPerDef", 5);
+
+            Scribe_Collections.Look(ref deniedTraderSellDefs, "deniedTraderSellDefs", LookMode.Value);
+            Scribe_Collections.Look(ref deniedTraderBuyDefs, "deniedTraderBuyDefs", LookMode.Value);
+            Scribe_Collections.Look(ref allowedTraderBuyDefs, "allowedTraderBuyDefs", LookMode.Value);
+
+            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            {
+                deniedTraderSellDefs ??= new List<string>();
+                deniedTraderBuyDefs ??= new List<string>();
+                allowedTraderBuyDefs ??= new List<string>();
+                maxUnstackableItemsPerDef = System.Math.Max(0, maxUnstackableItemsPerDef);
+            }
+        }
+
+        private static bool Contains(List<string> values, string key)
+        {
+            return values != null && values.Contains(key);
+        }
+
+        private static void Add(List<string> values, string key)
+        {
+            if (values != null && !values.Contains(key))
+                values.Add(key);
+        }
+
+        private static void Remove(List<string> values, string key)
+        {
+            values?.RemoveAll(value => value == key);
+        }
+
+        private static void SetContains(List<string> values, string key, bool contains)
+        {
+            if (values == null) return;
+            if (contains) Add(values, key);
+            else Remove(values, key);
+        }
+    }
+}
