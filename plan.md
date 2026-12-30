@@ -247,3 +247,12 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 생성 DLL 커밋: `8d5cf1833e9bd332178391e3098fca2aaf579caa`
 - 실제 게임 내 상인 분류/삭제, Silver 범위, 비스택 초과 제거 동작은 아직 테스트 전.
 - 상인 점검 로그에서 `TradeShip`이 `Orbital`로 표시되는 것은 현재 분류 정책상 정상이며, 기타 상인 제거 대상이 아니다.
+
+
+## 2026-12-30 최종 진단 빌드
+
+- CI Windows/.NET SDK 10 Release 컴파일 성공 및 DLL 자동 커밋 성공.
+- CI run: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52722707793
+- DLL commit: `c9a0c93f8b7c4d2fef3df1d70816d0a0a1e00443`
+- 상인 진단 결과를 통해 모든 TradeShip이 현재 규칙상 Orbital 그룹으로 보존됨을 확인 가능. 따라서 타 모드 TradeShip을 제거하려는 경우 현재 '기타 상인 제거' 정책과는 다른 분류 기준이 필요하다.
+- 실제 게임 내 상인 제거, 은화 생성량, 타 모드 비스택 재고 제한 및 수동 적용은 미검증.
