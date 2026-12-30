@@ -242,6 +242,9 @@ namespace Lilly.TraderTradeControl
 
         private static List<Thing> GetGoods(TraderEntry entry)
         {
+            if (entry.Entity is Pawn || entry.Entity is Caravan)
+                return null;
+
             if (entry.Entity is TradeShip ship)
                 return ship.Goods?.ToList() ?? new List<Thing>();
 
@@ -271,6 +274,10 @@ namespace Lilly.TraderTradeControl
 
             if (entity is Settlement settlement)
                 return NonStackableStockLimitUtility.GetSettlementStockOwner(settlement);
+
+            // Pawn/Caravan holders contain personal inventory or caravan contents, not a single trader stock list.
+            if (entity is Pawn || entity is Caravan)
+                return null;
 
             if (entity is IThingHolder holder)
                 return holder.GetDirectlyHeldThings();

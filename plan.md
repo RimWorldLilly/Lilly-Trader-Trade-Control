@@ -238,3 +238,12 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 상인 점검/재고 점검 로그와 기타 상인 즉시 정리/상한 재적용 버튼을 추가함. CI 빌드와 실제 게임 내 검증은 별도 대상.
 - 게임 내 상인 호출 및 거래 동작은 아직 테스트하지 않음.
 - 다음 우선 작업: 전용 Lilly 상인 호출, Own 이름 분류와 미분류 상인 실제 제거를 인게임에서 검증하고, Framework 트리 UI·거래 방향·상인 유형·오버플로우·비스택 상한도 테스트.
+
+
+## 2026-12-30 진단/재고 보강 빌드 결과
+
+- Windows/.NET SDK 10 Release 컴파일 성공 및 `Assemblies/LillyTraderTradeControl.dll` 자동 커밋 성공.
+- CI: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52722312338
+- 생성 DLL 커밋: `8d5cf1833e9bd332178391e3098fca2aaf579caa`
+- 실제 게임 내 상인 분류/삭제, Silver 범위, 비스택 초과 제거 동작은 아직 테스트 전.
+- 상인 점검 로그에서 `TradeShip`이 `Orbital`로 표시되는 것은 현재 분류 정책상 정상이며, 기타 상인 제거 대상이 아니다.

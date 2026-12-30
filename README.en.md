@@ -6,7 +6,7 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 
 - Independently enable or disable rule application for your own trader, visitors, caravans, orbital traders, settlements, and other traders.
 - The default own-trader name is **Lilly**. It matches `ITrader.TraderName` exactly, ignoring letter case.
-- Adds this mod's dedicated orbital trader, `Lilly_OrbitalTrader`, with summon buttons in Mod Settings and the developer menu. The ship carries 2,000–4,000 Silver.
+- Adds this mod's dedicated orbital trader, `Lilly_OrbitalTrader`, with summon buttons in Mod Settings and the developer menu. Its minimum and maximum Silver stock are configurable.
 - Edit **Trader Sells** and **Trader Buys** in separate columns of one item-management window.
 - Browse items using the **source-mod list and hierarchical category tree** on the left, provided by Lilly Framework. Selecting a parent category includes items in its descendants.
 - **Trader can buy all items** bypasses the per-item buy selection while preserving the saved individual selections.
@@ -45,7 +45,7 @@ Trader Buys preserves vanilla market-value, category, freshness, biocoding, fact
 - The non-stackable cap applies per ThingDef in generated trader stock.
 - The default is 5 and the value is editable through an integer field.
 - When there is no explicit count range and market value is not positive, the mod does not derive a quantity from price.
-- Both the stock-generation utility and the final TraderStock output are guarded.
+- The stock-generation utility and final TraderStock output are guarded, with additional checks after TradeShip/settlement generation and immediately before a trade window is populated. Minified items are counted by their inner ThingDef.
 
 ## Overflow handling
 
@@ -55,7 +55,7 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 
 - This mod defines a dedicated `TraderKindDef` named `Lilly_OrbitalTrader`. The summon action does not randomly choose or invoke vanilla or third-party trader kinds.
 - The ship generates 15–24 tradeable ThingDefs from the `Items` category, with a base per-def count range of 1–30. The existing per-ThingDef non-stackable cap is still applied.
-- A separate `StockGenerator_SingleDef` generates 2,000–4,000 Silver. `tradeCurrency=Silver` only selects the currency and does not create held Silver stock.
+- A separate `StockGenerator_SingleDef` generates Silver using the Mod Settings minimum and maximum. The maximum input is 2,147,483,646 because the inclusive IntRange random calculation adds one to its upper bound.
 - Its visible trader name comes from the own-trader-name setting (default `Lilly`). The custom TraderKindDef is also recognized directly, so the summoned ship belongs to the Own group.
 - Use **Call Own Trader** in Mod Settings or the developer action `Lilly Trader > Call mod-created Lilly trader`.
 - The target player-home map needs a powered comms console and an active orbital trade beacon. A second ship of this dedicated type is not spawned while one is already present on the same map.
@@ -67,13 +67,24 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 - **Remove Other Traders** removes unclassified `ITrader` entities that do not match the own-trader name. It uses the entity lifecycle: `WorldObject.Destroy()` (including map cleanup for map parents), `PassingShip.Depart()`, or `Thing.Destroy(Vanish)`. New unclassified traders are checked when added/spawned, and existing entities are scanned on world initialization and periodically.
 - A third-party mod may implement `ITrader` through a wrapper with no common entity-removal lifecycle. Such an object remains excluded from trade lists and is logged once per owner type, but physical removal cannot be guaranteed for that implementation.
 
+## Diagnostics and manual checks
+
+Use the diagnostic buttons at the bottom of Mod Settings or the `Lilly Trader` developer actions.
+
+- **Inspect trader entities** logs each detected ITrader's name, runtime type, TraderKindDef, source mod, resolved group, and the reason it is preserved or considered removable.
+- **Run other trader cleanup now** immediately scans supported world entities when Remove Other Traders is enabled and reports the number removed.
+- **Inspect non-stackable trader stock** logs each over-limit ThingDef, its current count, and its source mod.
+- **Enforce non-stackable stock limits now** reapplies the configured per-ThingDef limit to currently mutable trader inventories. Visitor Pawn and Caravan personal inventories are excluded.
+
+Search Player.log for `Trader inspection` or `Non-stackable stock inspection`. Under the current classification rules, every `TradeShip` is classified as `Orbital` regardless of source mod, so it is preserved by Remove Other Traders. Settlements, caravans, and visitor Pawns are also preserved as their respective groups.
+
 ## Compatibility and limitations
 
 - Target: RimWorld 1.7
 - Required dependencies: Harmony 3.0 and Lilly Framework
 - GTG Trader Core is an architectural reference only. It is not a required dependency and no GTG DLL/source is bundled.
 - Third-party ITrader implementations may be classified as Other.
-- The Windows/.NET SDK 10 GitHub Actions Release build succeeded, including the Lilly Framework assembly reference, compilation, and automatic DLL commit. In-game verification of the custom trader summon, own-trader classification, and physical removal remains pending. See plan.md for verification status.
+- The Windows/.NET SDK 10 GitHub Actions Release build succeeded, including compilation and automatic DLL commit. In-game verification of trader arrival, removal, and stock-cap enforcement remains pending.
 
 ## Development
 
