@@ -108,3 +108,8 @@ RimWorld 1.7에서 상인별 거래 품목과 재고 생성을 관리하는 모�
 ## 라이선스
 
 GNU General Public License v3.0 only (GPL-3.0-only). Copyright (C) 2026 Lilly. 자세한 내용은 저장소의 LICENSE 파일을 참조하세요.
+
+## 설정값 표시 및 진단
+
+- 숫자 입력 버퍼는 옵션창을 처음 열 때 저장된 설정값으로 초기화됩니다. 저장된 값과 화면에 표시되는 숫자가 달라 보이지 않도록 합니다.
+- 설정 파일 로드 여부와 주요 값은 Player.log의 `Mod Settings loaded` 항목에서, 저장 결과는 `Mod Settings saved` 항목에서 확인할 수 있습니다.

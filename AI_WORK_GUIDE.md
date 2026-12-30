@@ -90,3 +90,5 @@
 ## 공통 지침
 
 모든 작업 전에 RimWorldModBase README.MD 및 관련 .agents/skills 문서를 확인한다. 기능 변경은 plan.md와 CHANGELOG를 같은 커밋에서 갱신하고 About modVersion의 PATCH를 main 누적 커밋 수와 맞춘다.
+
+- 숫자 옵션 필드가 `Widgets.TextFieldNumeric`을 사용할 경우 static buffer를 기본값 문자열로만 초기화하지 않는다. 최초 설정창 표시 시 로드된 ModSettings 값으로 모든 buffer를 한 번 초기화한다. 버퍼가 null이 아니면 Widgets.TextFieldNumeric은 현재 값으로 자동 동기화하지 않는다.

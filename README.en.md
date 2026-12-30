@@ -108,3 +108,8 @@ Diagnostic button clicks and detailed reports are stored separately in `Config/L
 ## License
 
 GNU General Public License v3.0 only (GPL-3.0-only). Copyright (C) 2026 Lilly. See the repository LICENSE file.
+
+## Settings display and diagnostics
+
+- Numeric input buffers are initialized from the loaded settings when the options window is first opened, so the displayed values match persisted values.
+- Check Player.log for `Mod Settings loaded` and `Mod Settings saved` entries to inspect the settings file path and key values.

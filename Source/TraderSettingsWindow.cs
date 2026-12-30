@@ -14,6 +14,7 @@ namespace Lilly.TraderTradeControl
         private static string valuelessStockBuffer = "5";
         private static string ownTraderNameBuffer = "Lilly";
         private static bool ownTraderNameBufferInitialized;
+        private static bool numericBuffersInitialized;
 
         private const float PanelGap = 10f;
         private const float MainPanelHeight = 390f;
@@ -21,6 +22,8 @@ namespace Lilly.TraderTradeControl
 
         internal static void Draw(Rect inRect, TraderTradeControlSettings settings)
         {
+            InitializeNumericBuffers(settings);
+
             float columnWidth = (inRect.width - PanelGap) * 0.5f;
             float panelY = inRect.y + 6f;
             bool changed = false;
@@ -46,6 +49,25 @@ namespace Lilly.TraderTradeControl
             {
                 Find.World?.GetComponent<OtherTraderCleanupWorldComponent>()?.CleanupNow();
             }
+        }
+
+        private static void InitializeNumericBuffers(TraderTradeControlSettings settings)
+        {
+            if (numericBuffersInitialized || settings == null)
+                return;
+
+            // Widgets.TextFieldNumeric keeps the supplied buffer text and does not
+            // refresh it from the bound value when it is already non-null. Initialize
+            // each buffer from the ModSettings instance loaded by GetSettings<T>().
+            maxCountBuffer = settings.maxUnstackableItemsPerDef.ToString();
+            silverMinBuffer = settings.lillyTraderSilverMin.ToString();
+            silverMaxBuffer = settings.lillyTraderSilverMax.ToString();
+            stockValueMinBuffer = settings.lillyTraderStockValueMin.ToString();
+            stockValueMaxBuffer = settings.lillyTraderStockValueMax.ToString();
+            valuelessStockBuffer = settings.maxValuelessStockDefs.ToString();
+            ownTraderNameBuffer = settings.ownTraderName ?? "Lilly";
+            ownTraderNameBufferInitialized = true;
+            numericBuffersInitialized = true;
         }
 
         private static void DrawTraderPanel(
