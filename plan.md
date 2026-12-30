@@ -358,3 +358,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - Windows/.NET SDK 10 Release CI 빌드 성공: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52765966478
 - 생성 DLL 자동 커밋: 64070897b69dc8dbee0991845d6634163d888801
 - RimWorld 1.7 게임 내 프레임 지연, 상품 생성 결과, 캐시 세이브/로드 및 실제 거래창 표시 검증은 아직 수행하지 않음.
+
+- [x] ThingDef별 최대 8스택 및 전체 재고 최대 500스택 생성 상한으로 틱당 생성량을 제한한다.
+- [x] 기존 판매 거부 목록을 스캔 시작 시 HashSet으로 복사해 후보 필터링 비용을 줄인다.
+- [x] 캐시 인계가 부분 실패하면 잔여 캐시를 폐기하고 재생성해 부분 재고를 다음 호출에 재사용하지 않는다.

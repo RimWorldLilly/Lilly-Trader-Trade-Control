@@ -21,6 +21,7 @@ namespace Lilly.TraderTradeControl
         private const int MinValuedDefCount = 25;
         private const int MaxValuedDefCount = 40;
         private const int MaxStackableUnitsPerDef = 1500;
+        private const int MaxThingStacksPerDef = 8;
         private const int MaxGeneratedThingStacks = 500;
         private const int RetryDelayTicks = 2500;
         private const double MaximumOvershootRatio = 1.10d;
@@ -37,6 +38,7 @@ namespace Lilly.TraderTradeControl
         private IEnumerator<ThingDef> candidateEnumerator;
         private readonly List<CandidateSnapshot> candidateSnapshots = new List<CandidateSnapshot>();
         private readonly HashSet<string> candidateDefNames = new HashSet<string>(StringComparer.Ordinal);
+        private HashSet<string> deniedSellDefNames;
         private SettingsSnapshot scanSettings;
         private string scanSettingsSignature;
         private int scanTileId = -1;
@@ -252,8 +254,11 @@ namespace Lilly.TraderTradeControl
             cachedGoods.TryTransferAllToContainer(destination, true);
             if (cachedGoods.Count != 0)
             {
-                report = "Stock transfer incomplete. Remaining cached stacks=" + cachedGoods.Count;
-                statusText = "재고 인계 실패: 캐시가 일부 남아 있습니다.";
+                report = "Stock transfer incomplete. Remaining cached stacks=" + cachedGoods.Count
+                    + "; cache discarded for safe regeneration.";
+                InvalidateCache("재고 인계 부분 실패");
+                requestedTileId = tile.tileId;
+                retryAtTick = 0;
                 return false;
             }
 
@@ -362,6 +367,7 @@ namespace Lilly.TraderTradeControl
             candidateEnumerator = null;
             candidateSnapshots.Clear();
             candidateDefNames.Clear();
+            deniedSellDefNames = null;
             scanSettings = null;
             scanSettingsSignature = null;
             scanTileId = -1;
@@ -396,6 +402,8 @@ namespace Lilly.TraderTradeControl
                 requestedTileId = map.Tile.tileId;
             }
 
+            deniedSellDefNames = new HashSet<string>(
+                settings.deniedTraderSellDefs ?? new List<string>(), StringComparer.Ordinal);
             scanSettings = new SettingsSnapshot
             {
                 MinimumValue = settings.lillyTraderStockValueMin,
@@ -431,7 +439,7 @@ namespace Lilly.TraderTradeControl
                         finished = true;
                         break;
                     }
-                    AddCandidateSnapshot(candidateEnumerator.Current, settings);
+                    AddCandidateSnapshot(candidateEnumerator.Current);
                     processed++;
                 }
 
@@ -448,7 +456,7 @@ namespace Lilly.TraderTradeControl
             }
         }
 
-        private void AddCandidateSnapshot(ThingDef def, TraderTradeControlSettings settings)
+        private void AddCandidateSnapshot(ThingDef def)
         {
             if (def == null || def == ThingDefOf.Silver || !candidateDefNames.Add(def.defName))
                 return;
@@ -456,7 +464,7 @@ namespace Lilly.TraderTradeControl
             scannedDefCount++;
             if (!def.tradeability.TraderCanSell()
                 || def.techLevel > TechLevel.Archotech
-                || !settings.IsTraderSellAllowed(def))
+                || (deniedSellDefNames != null && deniedSellDefNames.Contains(def.defName)))
                 return;
 
             float baseValue = def.BaseMarketValue;
@@ -602,9 +610,11 @@ namespace Lilly.TraderTradeControl
                 double variation = 0.80d + random.NextDouble() * 0.40d;
                 double estimatedUnits = perDefBudget / Math.Max(0.01d, candidate.BaseMarketValue);
                 int count = Math.Max(1, (int)Math.Round(estimatedUnits * variation));
+                int maxUnitsForDef = (int)Math.Min(
+                    MaxStackableUnitsPerDef, (long)candidate.StackLimit * MaxThingStacksPerDef);
                 count = candidate.StackLimit <= 1
                     ? Math.Min(count, nonStackLimit)
-                    : Math.Min(count, MaxStackableUnitsPerDef);
+                    : Math.Min(count, maxUnitsForDef);
 
                 plan.Entries.Add(new StockPlanEntry
                 {
@@ -627,7 +637,8 @@ namespace Lilly.TraderTradeControl
 
                     int count = candidate.StackLimit <= 1
                         ? Math.Min(nonStackLimit, Math.Max(1, Math.Min(3, nonStackLimit)))
-                        : random.Next(5, 31);
+                        : Math.Min(random.Next(5, 31),
+                            (int)Math.Min(30L, (long)candidate.StackLimit * MaxThingStacksPerDef));
                     plan.Entries.Add(new StockPlanEntry
                     {
                         DefName = candidate.DefName,
@@ -741,6 +752,11 @@ namespace Lilly.TraderTradeControl
         {
             if (thing == null || thing.Destroyed || thing.stackCount <= 0)
                 return false;
+            if (generatedStackCount >= MaxGeneratedThingStacks)
+            {
+                thing.Destroy(DestroyMode.Vanish);
+                return false;
+            }
 
             float unitValue;
             try { unitValue = thing.MarketValue; }
