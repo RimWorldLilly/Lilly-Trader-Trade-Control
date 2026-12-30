@@ -58,7 +58,7 @@ RimWorld 1.7에서 상인별 거래 품목과 재고 생성을 관리하는 모�
 ## 모드 전용 Lilly 상인 호출
 
 - 이 모드는 `Lilly_OrbitalTrader`라는 전용 `TraderKindDef`를 정의합니다. 바닐라 상인 종류를 무작위로 선택하지 않습니다.
-- 전용 상인은 전체 `Root` ThingCategory 계층에서 거래 가능한 품목 15~24종을 골라 재고를 생성하고, 품목별 기본 생성 수량은 1~30개 범위입니다. 비스택 품목은 기존 ThingDef별 상한이 추가 적용됩니다.
+- 전용 상인은 사용자 정의 `StockGenerator_LillyRootCategory`로 전체 `Root` ThingCategory 계층에서 상인이 판매할 수 있고 기술 수준 제한을 통과한 품목 15~24종을 골라 재고를 생성합니다. 품목별 기본 생성 수량은 1~30개이며, Silver는 별도 생성기로 추가하고 Root 생성 대상에서는 제외합니다. 비스택 품목은 기존 ThingDef별 상한이 추가 적용됩니다. 생성 후보 수, 선택 수, 실제 Thing 생성 수 및 실패한 Def는 별도 버튼 로그에 기록합니다.
 - 은화는 별도 `StockGenerator_SingleDef`로 생성하며 Mod Settings에서 최소/최대량을 조절합니다. 최대 입력은 2,147,483,646으로 제한합니다. IntRange의 포함형 난수 계산에서 상한에 1을 더하므로 int.MaxValue는 안전하지 않습니다.
 - 상인 이름은 `내 상인 이름` 설정을 사용하며 기본값은 `Lilly`입니다. 이 이름은 Own 그룹 판별에도 사용됩니다. DefName도 별도 확인하므로 이 모드가 만든 상인은 Own 그룹으로 분류됩니다.
 - Options > Mod Settings > Lilly Trader Trade Control의 **내 상인 호출** 또는 개발자 메뉴 `Lilly Trader > Call mod-created Lilly trader`를 사용합니다.

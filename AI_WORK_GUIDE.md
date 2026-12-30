@@ -46,7 +46,7 @@
 - GUI Draw마다 `visibleDefs`를 전체 복사하지 않는다. 일괄 작업은 기존 캐시 목록을 직접 사용한다. 검색 및 개수 행과 라디오 필터는 별도 행으로 그린다.
 - 전체 보기에서 개별 항목 체크가 바뀌면 전체 목록을 재생성하지 않는다. 거래 상태 필터가 활성화된 경우에만 결과 목록을 갱신한다.
 - 사용자 실행 진단 결과와 버튼 실행 기록은 `Config/LillyTraderTradeControl/ButtonActions.log`에 기록하고 일반 런타임/오류 로그는 Player.log를 사용한다.
-- 전용 TraderKindDef 재고는 `ThingCategoryDefOf.Root` 전체 하위의 Stockable ThingDef에서 생성한다. 호출 성공 여부는 Silver가 아니라 은화 외 판매 품목 수로 판정한다.
+- 전용 TraderKindDef 재고는 사용자 정의 `StockGenerator_LillyRootCategory`가 `Root.DescendantThingDefs`에서 `TraderCanSell()` 및 `maxTechLevelGenerate` 조건을 만족하는 ThingDef를 중복 없이 선택해 생성한다. 바닐라 `StockGenerator_Category.GenerateThings` 구현에 대한 제3자 패치 영향을 피하되, `StockGeneratorUtility.TryMakeForStock`과 바닐라 TraderStock의 `PostGeneratedForTrader` 처리는 유지한다. Silver는 별도 SingleDef 생성기에서만 만든다. 호출 성공 여부는 Silver가 아니라 은화 외 판매 품목 수로 판정한다.
 - 창을 닫았다 다시 열거나 검색/필터를 변경해도 선택 데이터는 ModSettings의 DefName 예외 목록에서 유지한다.
 
 ## 코드 책임
@@ -59,7 +59,7 @@
 | OtherTraderRemoval.cs | 월드 초기화/주기 스캔 및 WorldObject, PassingShip, Thing 수명주기별 미분류 상인 제거 |
 | TradeFilterManager.cs | 방향별 거래 허용 판단 |
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
-| TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |
+| TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |\n| StockGenerator_LillyRootCategory.cs | Root 카테고리 전용 판매 재고 생성 및 생성 단계 진단 |
 | OverflowGuardPatches.cs | trader-side 집계 수량 오버플로우 방어 |
 | TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃, Own 식별 이름, 제거 및 호출 버튼 |
 | Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 전용 궤도 TraderKindDef 및 Root 전체 ThingCategory 계층 재고 생성기 |

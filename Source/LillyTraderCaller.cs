@@ -85,19 +85,32 @@ namespace Lilly.TraderTradeControl
                 ThingCategoryDef rootCategory = ThingCategoryDefOf.Root;
                 ThingCategoryDef legacyItemsCategory =
                     DefDatabase<ThingCategoryDef>.GetNamedSilentFail("Items");
-                int rootStockableCandidates = rootCategory?.DescendantThingDefs?
-                    .Count(def => def != null && (def.tradeability == Tradeability.Buyable || def.tradeability == Tradeability.All)) ?? 0;
-                int oldItemsStockableCandidates = legacyItemsCategory?.DescendantThingDefs?
-                    .Count(def => def != null && (def.tradeability == Tradeability.Buyable || def.tradeability == Tradeability.All)) ?? 0;
+                List<ThingDef> rootDescendants = rootCategory?.DescendantThingDefs?
+                    .Where(def => def != null).Distinct().ToList() ?? new List<ThingDef>();
+                List<ThingDef> oldItemsDescendants = legacyItemsCategory?.DescendantThingDefs?
+                    .Where(def => def != null).Distinct().ToList() ?? new List<ThingDef>();
+                int rootTraderSellCandidates = rootDescendants.Count(def =>
+                    def != ThingDefOf.Silver && def.tradeability.TraderCanSell());
+                int rootWithinTechLimitCandidates = rootDescendants.Count(def =>
+                    def != ThingDefOf.Silver && def.tradeability.TraderCanSell()
+                    && def.techLevel <= TechLevel.Archotech);
+                int oldItemsTraderSellCandidates = oldItemsDescendants.Count(def =>
+                    def != ThingDefOf.Silver && def.tradeability.TraderCanSell());
+                int sellGoodsAllowedBySettings = generatedSellGoods.Count(thing =>
+                    TradeFilterManager.CanTraderSell(newShip, thing.def));
 
                 string generationReport = "TraderKindDef=" + traderKind.defName
                     + "; StockGenerators=" + (traderKind.stockGenerators?.Count ?? 0)
                     + "; StockCategory=Root"
-                    + "; RootTraderSellCandidates=" + rootStockableCandidates
-                    + "; PreviousItemsCategoryTraderSellCandidates=" + oldItemsStockableCandidates
+                    + "; RootDescendantThingDefs=" + rootDescendants.Count
+                    + "; RootTraderSellCandidates=" + rootTraderSellCandidates
+                    + "; RootWithinTechLimitCandidates=" + rootWithinTechLimitCandidates
+                    + "; PreviousItemsCategoryTraderSellCandidates=" + oldItemsTraderSellCandidates
                     + "; NonStackableLimit=" + TraderTradeControlSettingsLimit.Current
                     + "; TotalGoods=" + generatedGoods.Count
                     + "; SellGoods=" + generatedSellGoods.Count
+                    + "; SellGoodsAllowedBySettings=" + sellGoodsAllowedBySettings
+                    + "; SellGoodsBlockedBySettings=" + (generatedSellGoods.Count - sellGoodsAllowedBySettings)
                     + "; Silver=" + generatedSilver
                     + "; SellGoodsDefs=" + string.Join(", ", generatedSellGoods
                         .Select(thing => thing.def?.defName)

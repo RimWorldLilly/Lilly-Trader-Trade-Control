@@ -1,3 +1,8 @@
+v1.1.46
+- [전용 상인 재고 생성 안정화] 바닐라 StockGenerator_Category 대신 자체 StockGenerator_LillyRootCategory를 사용. Root 하위에서 TraderCanSell 및 기술 수준 조건을 직접 확인하고 ThingDef 중복 없이 재고를 생성한다.
+- [재고 진단] Root 전체/판매 가능/기술 제한 통과 후보 수, 선택 Def, 실제 생성 Thing 수량 및 생성 실패 Def를 ButtonActions.log에 기록. Silver는 별도 생성기로만 생성하도록 Root 대상에서 제외.
+- [거래 필터 진단] 생성된 판매 품목 중 Trader Sells 설정에서 허용된 수와 차단된 수를 별도로 기록.
+
 v1.1.45
 - [빌드 오류 수정] RimWorld 1.7 Tradeability enum에 없는 Stockable 참조를 제거하고, Trader가 판매할 수 있는 Buyable/All 품목을 후보 진단에 사용.
 - [UI 겹침 수정] 검색·표시 개수 행과 5개 라디오 보기 필터를 서로 다른 행에 배치.

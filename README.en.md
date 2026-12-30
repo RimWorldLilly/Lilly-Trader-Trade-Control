@@ -58,7 +58,7 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 ## Mod-owned Lilly trader
 
 - This mod defines a dedicated `TraderKindDef` named `Lilly_OrbitalTrader`. The summon action does not randomly choose or invoke vanilla or third-party trader kinds.
-- The ship generates 15–24 tradeable ThingDefs from the full `Root` ThingCategory hierarchy, with a base per-def count range of 1–30. The existing per-ThingDef non-stackable cap is still applied.
+- The ship uses the dedicated `StockGenerator_LillyRootCategory` to select 15–24 unique ThingDefs from the full `Root` ThingCategory hierarchy that traders can sell and whose tech level is within the configured generation limit. The base per-def count range is 1–30. Silver is generated separately and excluded from the Root generator. The existing per-ThingDef non-stackable cap is still applied. Candidate counts, selected defs, generated Thing counts, and defs that fail to produce stock are written to the separate button-action log.
 - A separate `StockGenerator_SingleDef` generates Silver using the Mod Settings minimum and maximum. The maximum input is 2,147,483,646 because the inclusive IntRange random calculation adds one to its upper bound.
 - Its visible trader name comes from the own-trader-name setting (default `Lilly`). The custom TraderKindDef is also recognized directly, so the summoned ship belongs to the Own group.
 - Use **Call Own Trader** in Mod Settings or the developer action `Lilly Trader > Call mod-created Lilly trader`.

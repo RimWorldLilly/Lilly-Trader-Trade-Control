@@ -318,3 +318,12 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - RimWorld 1.7 Tradeability enum에 없는 Stockable 사용을 금지한다. 상인이 판매할 수 있는 Def 진단은 Buyable 또는 All 값을 확인한다.
 - 검색 및 표시 개수 행과 라디오 필터 행을 분리해 컨트롤이 겹치지 않게 한다.
 - 품목창에서 개별 체크가 변경될 때 Framework 선택 키 캐시도 동기화한다.
+
+
+## 2026-12-30 전용 Root 재고 생성기 독립화
+
+- 바닐라 `StockGenerator_Category.GenerateThings`를 직접 사용하지 않고 모드 전용 `StockGenerator_LillyRootCategory`를 추가했다. 제3자 모드의 바닐라 카테고리 생성기 패치와 독립적으로 Root 하위 Def를 선택한다.
+- 실제 1.7 기준 `Tradeability.TraderCanSell()` 및 `maxTechLevelGenerate`와 동일한 조건으로 후보를 만든다. ThingDef 중복을 방지하고 Silver는 Root 생성기에서 제외해 별도 SingleDef 생성기만 사용한다.
+- 아이템 생성은 바닐라 `StockGeneratorUtility.TryMakeForStock`을 유지하고, 최종 `ThingSetMaker_TraderStock`가 수행하는 `PostGeneratedForTrader` 흐름을 유지한다.
+- 생성 후보/선택/실제 Thing 수량/실패 Def 및 Trader Sells 설정 통과 개수를 ButtonActions.log에 기록한다.
+- 빌드 성공과 실제 게임 거래창 표시 성공은 구분한다. 인게임에서 생성 및 표시를 확인해야 최종 검증 완료로 처리한다.

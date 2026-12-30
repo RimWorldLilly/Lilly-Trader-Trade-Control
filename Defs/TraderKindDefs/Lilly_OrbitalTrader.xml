@@ -12,7 +12,7 @@
         <thingDef>Silver</thingDef>
         <countRange>2000~4000</countRange>
       </li>
-      <li Class="StockGenerator_Category">
+      <li Class="Lilly.TraderTradeControl.StockGenerator_LillyRootCategory">
         <categoryDef>Root</categoryDef>
         <thingDefCountRange>15~24</thingDefCountRange>
         <countRange>1~30</countRange>
