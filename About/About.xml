@@ -48,6 +48,9 @@ Merchandise value is calculated from the actual generated Thing market value mul
 Remove Other Traders removes unclassified ITrader entities using their WorldObject, PassingShip, or Thing lifecycle while preserving the own trader and visitor, caravan, orbital, and settlement groups. Diagnostics report trader classification, TraderKindDef source mod, and removal eligibility. All TradeShips are classified as orbital traders regardless of source mod and are not removed by Remove Other Traders.
 
 Required dependencies: Harmony 3.0 and Lilly Framework.
-License: GNU General Public License v3.0 only (GPL-3.0-only). Copyright (C) 2026 Lilly. See LICENSE.</description>
-  <modVersion>1.2.53</modVersion>
+License: GNU General Public License v3.0 only (GPL-3.0-only). Copyright (C) 2026 Lilly. See LICENSE.
+
+More details and source code:
+https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control</description>
+  <modVersion>1.2.55</modVersion>
 </ModMetaData>

@@ -351,3 +351,10 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [ ] 여러 정착지 맵을 오가며 호출할 때 캐시 타일 재구성과 중복/누락이 없는지 검증한다.
 
 코드 변경과 정적 검토는 반영 대상이지만, 인게임 성능 및 세이브/로드 검증은 실행하지 않았으므로 완료로 표시하지 않는다.
+
+
+### 구현 빌드 확인
+
+- Windows/.NET SDK 10 Release CI 빌드 성공: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52765966478
+- 생성 DLL 자동 커밋: 64070897b69dc8dbee0991845d6634163d888801
+- RimWorld 1.7 게임 내 프레임 지연, 상품 생성 결과, 캐시 세이브/로드 및 실제 거래창 표시 검증은 아직 수행하지 않음.
