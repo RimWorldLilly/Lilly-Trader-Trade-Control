@@ -223,7 +223,7 @@ namespace Lilly.TraderTradeControl
             if (Widgets.ButtonText(callRect, "내 상인 호출"))
                 LillyTraderCaller.TryCallFromSettings();
             TooltipHandler.TipRegion(callRect,
-                "사전 준비가 끝난 상품 재고와 설정된 은화를 가진 Lilly 전용 궤도 상인을 호출합니다. 준비 중에는 호출을 거부합니다.");
+                "상품 재고가 준비되어 있으면 즉시 호출합니다. 준비 중이면 요청을 대기열에 등록하고 준비 완료 시 자동 호출합니다.");
             if (Widgets.ButtonText(manageRect, "거래 품목 관리"))
             {
                 TraderActionLog.RecordButton("거래 품목 관리");

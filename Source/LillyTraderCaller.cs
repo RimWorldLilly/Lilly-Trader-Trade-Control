@@ -117,12 +117,17 @@ namespace Lilly.TraderTradeControl
                     .Where(thing => thing.def == ThingDefOf.Silver)
                     .Sum(thing => thing.stackCount);
 
+                int sellGoodsAllowedBySettings = generatedSellGoods.Count(thing =>
+                    TradeFilterManager.CanTraderSell(newShip, thing.def));
+
                 string generationReport = "TraderKindDef=" + traderKind.defName
                     + "; StockGenerators=" + (traderKind.stockGenerators?.Count ?? 0)
                     + "; StockSource=PreparedStockCache"
                     + "; NonStackableLimit=" + TraderTradeControlSettingsLimit.Current
                     + "; TotalGoods=" + generatedGoods.Count
                     + "; SellGoods=" + generatedSellGoods.Count
+                    + "; SellGoodsAllowedBySettings=" + sellGoodsAllowedBySettings
+                    + "; SellGoodsBlockedBySettings=" + (generatedSellGoods.Count - sellGoodsAllowedBySettings)
                     + "; Silver=" + generatedSilver
                     + "; " + stockCacheReport
                     + "; SellGoodsDefs=" + string.Join(", ", generatedSellGoods

@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
@@ -19,6 +20,16 @@ namespace Lilly.TraderTradeControl
             Instance = this;
             settings = GetSettings<TraderTradeControlSettings>();
             MyLog.DebugEnabledProvider = () => settings.debugLogging;
+
+            string settingsPath = GetExpectedSettingsPath();
+            MyLog.Message("Mod Settings loaded. FileExists=" + File.Exists(settingsPath)
+                + "; Path=" + settingsPath
+                + "; SilverRange=" + settings.lillyTraderSilverMin + "~" + settings.lillyTraderSilverMax
+                + "; MerchandiseValueRange=" + settings.lillyTraderStockValueMin
+                + "~" + settings.lillyTraderStockValueMax
+                + "; DeniedSellDefs=" + (settings.deniedTraderSellDefs?.Count ?? 0)
+                + "; DeniedBuyDefs=" + (settings.deniedTraderBuyDefs?.Count ?? 0)
+                + "; AllowedBuyDefs=" + (settings.allowedTraderBuyDefs?.Count ?? 0));
 
             ApplyHarmonyPatchesSafely(
                 new Harmony("Lilly.TraderTradeControl"),
@@ -53,14 +64,33 @@ namespace Lilly.TraderTradeControl
 
                 settings.NormalizeForSave();
                 settings.Write();
+
+                string settingsPath = GetExpectedSettingsPath();
+                if (!File.Exists(settingsPath))
+                    throw new IOException("RimWorld settings file was not created: " + settingsPath);
+
+                MyLog.Message("Mod Settings saved. Path=" + settingsPath
+                    + "; Bytes=" + new FileInfo(settingsPath).Length
+                    + "; SilverRange=" + settings.lillyTraderSilverMin + "~" + settings.lillyTraderSilverMax
+                    + "; MerchandiseValueRange=" + settings.lillyTraderStockValueMin
+                    + "~" + settings.lillyTraderStockValueMax
+                    + "; DeniedSellDefs=" + settings.deniedTraderSellDefs.Count
+                    + "; DeniedBuyDefs=" + settings.deniedTraderBuyDefs.Count
+                    + "; AllowedBuyDefs=" + settings.allowedTraderBuyDefs.Count);
+
                 Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>()?.NotifySettingsChanged();
-                MyLog.Debug("Mod Settings saved successfully for " + Content.FolderName + ".");
             }
             catch (Exception exception)
             {
                 MyLog.Error("Failed to save Lilly Trader Trade Control Mod Settings.");
                 MyLog.Error(exception);
             }
+        }
+
+        private string GetExpectedSettingsPath()
+        {
+            string fileName = "Mod_" + Content.FolderName + "_" + GetType().Name + ".xml";
+            return Path.Combine(GenFilePaths.ConfigFolderPath, GenText.SanitizeFilename(fileName));
         }
 
         private static void ApplyHarmonyPatchesSafely(Harmony harmony, Assembly assembly)
