@@ -83,23 +83,21 @@ namespace Lilly.TraderTradeControl
                 new Rect(inRect.x, y, ModCategoryTreeDrawer.SearchOnlyPreferredWidth, 26f),
                 pickerState);
 
-            Rect filterRect = new Rect(
+            Rect countRect = new Rect(
                 inRect.x + ModCategoryTreeDrawer.SearchOnlyPreferredWidth + 10f,
-                y, 220f, 26f);
-            if (Widgets.ButtonText(filterRect, "보기: " + FilterLabel(viewFilter)))
-            {
-                viewFilter = (TradeItemViewFilter)(((int)viewFilter + 1) %
-                    Enum.GetValues(typeof(TradeItemViewFilter)).Length);
-                filterDirty = true;
-            }
+                y,
+                inRect.width - ModCategoryTreeDrawer.SearchOnlyPreferredWidth - 10f,
+                26f);
+            Widgets.Label(countRect, "표시: " + visibleDefs.Count + " / " + allDefs.Count);
+            y += 32f;
+
+            DrawViewFilterRadios(new Rect(inRect.x, y, inRect.width, 28f));
+            y += 34f;
 
             if (filterDirty)
                 RefreshFilteredDefs();
 
             EnsureVisibleDefs();
-            Rect countRect = new Rect(filterRect.xMax + 12f, y, 250f, 26f);
-            Widgets.Label(countRect, "표시: " + visibleDefs.Count + " / " + allDefs.Count);
-            y += 32f;
 
             List<ThingDef> bulkTargets = new List<ThingDef>(visibleDefs);
             float gap = 6f;
@@ -183,6 +181,47 @@ namespace Lilly.TraderTradeControl
                 TraderTradeControlMod.Instance?.WriteSettings();
                 RefreshFilteredDefs();
             }
+        }
+
+        private void DrawViewFilterRadios(Rect rect)
+        {
+            const float labelWidth = 48f;
+            const float radioWidth = 146f;
+            const float gap = 8f;
+
+            Widgets.Label(new Rect(rect.x, rect.y, labelWidth, rect.height), "보기:");
+            float x = rect.x + labelWidth;
+
+            DrawViewFilterRadio(ref x, rect.y, rect.height, radioWidth, gap,
+                TradeItemViewFilter.All, "전체 항목");
+            DrawViewFilterRadio(ref x, rect.y, rect.height, radioWidth, gap,
+                TradeItemViewFilter.SellAllowed, "판매 선택됨");
+            DrawViewFilterRadio(ref x, rect.y, rect.height, radioWidth, gap,
+                TradeItemViewFilter.SellDenied, "판매 선택 안 됨");
+            DrawViewFilterRadio(ref x, rect.y, rect.height, radioWidth, gap,
+                TradeItemViewFilter.BuyAllowed, "구매 선택됨");
+            DrawViewFilterRadio(ref x, rect.y, rect.height, radioWidth, gap,
+                TradeItemViewFilter.BuyDenied, "구매 선택 안 됨");
+        }
+
+        private void DrawViewFilterRadio(
+            ref float x,
+            float y,
+            float height,
+            float width,
+            float gap,
+            TradeItemViewFilter filter,
+            string label)
+        {
+            Rect rect = new Rect(x, y, width, height);
+            bool selected = viewFilter == filter;
+            if (Widgets.RadioButtonLabeled(rect, label, selected) && !selected)
+            {
+                viewFilter = filter;
+                filterDirty = true;
+            }
+
+            x += width + gap;
         }
 
         private void RefreshFilteredDefs()
