@@ -59,7 +59,8 @@
 | OtherTraderRemoval.cs | 월드 초기화/주기 스캔 및 WorldObject, PassingShip, Thing 수명주기별 미분류 상인 제거 |
 | TradeFilterManager.cs | 방향별 거래 허용 판단 |
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
-| TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |\n| StockGenerator_LillyRootCategory.cs | Root 카테고리 전용 판매 재고 생성 및 생성 단계 진단 |
+| TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |
+| StockGenerator_LillyRootCategory.cs | Root 카테고리 전용 판매 재고 생성 및 생성 단계 진단 |
 | OverflowGuardPatches.cs | trader-side 집계 수량 오버플로우 방어 |
 | TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃, Own 식별 이름, 제거 및 호출 버튼 |
 | Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 전용 궤도 TraderKindDef 및 Root 전체 ThingCategory 계층 재고 생성기 |

@@ -1,3 +1,6 @@
+v1.1.47
+- [문서 정리] AI_WORK_GUIDE의 파일 책임 표에서 생성기 항목이 한 줄에 붙던 줄바꿈 오류 수정.
+
 v1.1.46
 - [전용 상인 재고 생성 안정화] 바닐라 StockGenerator_Category 대신 자체 StockGenerator_LillyRootCategory를 사용. Root 하위에서 TraderCanSell 및 기술 수준 조건을 직접 확인하고 ThingDef 중복 없이 재고를 생성한다.
 - [재고 진단] Root 전체/판매 가능/기술 제한 통과 후보 수, 선택 Def, 실제 생성 Thing 수량 및 생성 실패 Def를 ButtonActions.log에 기록. Silver는 별도 생성기로만 생성하도록 Root 대상에서 제외.
