@@ -80,6 +80,7 @@ namespace Lilly.TraderTradeControl
 
         internal static void InspectTraders()
         {
+            TraderActionLog.RecordButton("상인 점검");
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
             List<TraderEntry> entries = CollectTraders();
             var report = new StringBuilder();
@@ -129,15 +130,17 @@ namespace Lilly.TraderTradeControl
                     + "; result=" + reason);
             }
 
-            MyLog.Message(report.ToString());
-            Messages.Message("상인 점검 결과를 Player.log에 기록했습니다.", MessageTypeDefOf.NeutralEvent, false);
+            TraderActionLog.WriteReport("상인 점검", report.ToString());
+            Messages.Message("상인 점검 결과를 별도 버튼 로그 파일에 기록했습니다.", MessageTypeDefOf.NeutralEvent, false);
         }
 
         internal static void RunCleanupNow()
         {
+            TraderActionLog.RecordButton("기타 상인 정리");
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
             if (settings == null || !settings.removeOtherTraders)
             {
+                TraderActionLog.WriteReport("기타 상인 정리", "SKIPPED: Remove Other Traders 옵션이 꺼져 있습니다.");
                 MyLog.Warning("Manual other-trader cleanup skipped: option is disabled.");
                 Messages.Message("기타 상인 제거 옵션이 꺼져 있습니다.", MessageTypeDefOf.RejectInput, false);
                 return;
@@ -147,6 +150,7 @@ namespace Lilly.TraderTradeControl
                 Find.World?.GetComponent<OtherTraderCleanupWorldComponent>();
             if (component == null)
             {
+                TraderActionLog.WriteReport("기타 상인 정리", "FAILED: OtherTraderCleanupWorldComponent is missing from the current world.");
                 MyLog.Error("OtherTraderCleanupWorldComponent is missing from the current world.");
                 Messages.Message("상인 정리 구성 요소를 찾지 못했습니다. Player.log를 확인하세요.",
                     MessageTypeDefOf.RejectInput, false);
@@ -154,14 +158,15 @@ namespace Lilly.TraderTradeControl
             }
 
             int removed = component.CleanupNow();
-            MyLog.Message("Manual other-trader cleanup completed. Removed entities=" + removed);
-            Messages.Message("기타 상인 정리 완료: " + removed + "개 제거. Player.log를 확인하세요.",
+            TraderActionLog.WriteReport("기타 상인 정리", "Completed. Removed entities=" + removed);
+            Messages.Message("기타 상인 정리 완료: " + removed + "개 제거. ButtonActions.log를 확인하세요.",
                 MessageTypeDefOf.NeutralEvent, false);
             InspectTraders();
         }
 
         internal static void InspectNonStackableStock()
         {
+            TraderActionLog.RecordButton("비스택 재고 점검");
             int limit = TraderTradeControlSettingsLimit.Current;
             List<TraderEntry> entries = CollectTraders();
             var report = new StringBuilder();
@@ -214,12 +219,13 @@ namespace Lilly.TraderTradeControl
             if (overLimitDefs == 0)
                 report.AppendLine("No over-limit non-stackable goods found in inspectable trader inventories.");
 
-            MyLog.Message(report.ToString());
-            Messages.Message("비스택 재고 점검 결과를 Player.log에 기록했습니다.", MessageTypeDefOf.NeutralEvent, false);
+            TraderActionLog.WriteReport("비스택 재고 점검", report.ToString());
+            Messages.Message("비스택 재고 점검 결과를 별도 버튼 로그 파일에 기록했습니다.", MessageTypeDefOf.NeutralEvent, false);
         }
 
         internal static void EnforceNonStackableStockLimits()
         {
+            TraderActionLog.RecordButton("재고 상한 적용");
             int limit = TraderTradeControlSettingsLimit.Current;
             List<TraderEntry> entries = CollectTraders();
             int inspected = 0;
@@ -247,17 +253,18 @@ namespace Lilly.TraderTradeControl
                 removed += NonStackableStockLimitUtility.ClampOwner(owner, limit, goods);
             }
 
-            MyLog.Message("Manual non-stackable stock enforcement completed. Limit=" + limit
-                + "; Inspected=" + inspected + "; Removed=" + removed
+            TraderActionLog.WriteReport("재고 상한 적용",
+                "Completed. Limit=" + limit + "; Inspected=" + inspected + "; Removed=" + removed
                 + "; PersonalPawnOrCaravanSkipped=" + personalTradersSkipped
                 + "; NotMutable=" + notMutable);
-            Messages.Message("재고 상한 적용 완료: " + removed + "개 제거. Player.log를 확인하세요.",
+            Messages.Message("재고 상한 적용 완료: " + removed + "개 제거. ButtonActions.log를 확인하세요.",
                 MessageTypeDefOf.NeutralEvent, false);
             InspectNonStackableStock();
         }
 
         internal static void InspectCurrentTradeSession()
         {
+            TraderActionLog.RecordButton("현재 거래창 점검");
             var report = new StringBuilder();
             report.AppendLine("=== Lilly Trader Trade Control: Current trade session ===");
 
@@ -265,7 +272,7 @@ namespace Lilly.TraderTradeControl
             if (trader == null)
             {
                 report.AppendLine("TradeSession.trader=(null). Open a trade window first.");
-                MyLog.Message(report.ToString());
+                TraderActionLog.WriteReport("현재 거래창 점검", report.ToString());
                 Messages.Message("활성 거래 세션이 없습니다. 상인 거래창을 연 뒤 점검하세요.",
                     MessageTypeDefOf.RejectInput, false);
                 return;
@@ -312,8 +319,8 @@ namespace Lilly.TraderTradeControl
                 report.AppendLine("TradeSessionInspectionFailed=" + exception);
             }
 
-            MyLog.Message(report.ToString());
-            Messages.Message("현재 거래 세션 점검 결과를 Player.log에 기록했습니다.",
+            TraderActionLog.WriteReport("현재 거래창 점검", report.ToString());
+            Messages.Message("현재 거래 세션 점검 결과를 별도 버튼 로그 파일에 기록했습니다.",
                 MessageTypeDefOf.NeutralEvent, false);
         }
 

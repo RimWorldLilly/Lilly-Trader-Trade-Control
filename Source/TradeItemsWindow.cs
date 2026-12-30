@@ -48,12 +48,9 @@ namespace Lilly.TraderTradeControl
         {
             this.settings = settings ?? throw new ArgumentNullException(nameof(settings));
 
+            // Keep the source list stable. The Framework creates and caches the display order once.
             allDefs = DefDatabase<ThingDef>.AllDefsListForReading
                 .Where(def => def != null)
-                .OrderBy(DefSelectionUtility.GetModGroupLabel, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(DefSelectionUtility.GetModGroupKey, StringComparer.Ordinal)
-                .ThenBy(def => def.LabelCap.ToString(), StringComparer.OrdinalIgnoreCase)
-                .ThenBy(def => def.defName ?? string.Empty, StringComparer.Ordinal)
                 .ToList();
 
             categoryNodes = ModCategoryTreeFactory.FromThingCategories(
@@ -83,14 +80,6 @@ namespace Lilly.TraderTradeControl
                 new Rect(inRect.x, y, ModCategoryTreeDrawer.SearchOnlyPreferredWidth, 26f),
                 pickerState);
 
-            Rect countRect = new Rect(
-                inRect.x + ModCategoryTreeDrawer.SearchOnlyPreferredWidth + 10f,
-                y,
-                inRect.width - ModCategoryTreeDrawer.SearchOnlyPreferredWidth - 10f,
-                26f);
-            Widgets.Label(countRect, "표시: " + visibleDefs.Count + " / " + allDefs.Count);
-            y += 32f;
-
             DrawViewFilterRadios(new Rect(inRect.x, y, inRect.width, 28f));
             y += 34f;
 
@@ -99,7 +88,15 @@ namespace Lilly.TraderTradeControl
 
             EnsureVisibleDefs();
 
-            List<ThingDef> bulkTargets = new List<ThingDef>(visibleDefs);
+            Rect countRect = new Rect(
+                inRect.x + ModCategoryTreeDrawer.SearchOnlyPreferredWidth + 10f,
+                inRect.y + 30f,
+                inRect.width - ModCategoryTreeDrawer.SearchOnlyPreferredWidth - 10f,
+                26f);
+            Widgets.Label(countRect, "표시: " + visibleDefs.Count + " / " + allDefs.Count);
+
+            // Reuse the cached visible list; do not copy thousands of ThingDefs per GUI pass.
+            List<ThingDef> bulkTargets = visibleDefs;
             float gap = 6f;
             float buttonWidth = (inRect.width - gap * 3f) / 4f;
             bool bulkChanged = false;
@@ -107,12 +104,14 @@ namespace Lilly.TraderTradeControl
             if (Widgets.ButtonText(new Rect(inRect.x, y, buttonWidth, 28f),
                     "표시 항목 판매 허용"))
             {
+                TraderActionLog.RecordButton("표시 항목 판매 허용");
                 settings.SetTraderSellAllowedForAll(bulkTargets, true);
                 bulkChanged = true;
             }
             if (Widgets.ButtonText(new Rect(inRect.x + buttonWidth + gap, y, buttonWidth, 28f),
                     "표시 항목 판매 해제"))
             {
+                TraderActionLog.RecordButton("표시 항목 판매 해제");
                 settings.SetTraderSellAllowedForAll(bulkTargets, false);
                 bulkChanged = true;
             }
@@ -124,11 +123,13 @@ namespace Lilly.TraderTradeControl
                 inRect.x + (buttonWidth + gap) * 3f, y, buttonWidth, 28f);
             if (Widgets.ButtonText(buyAllowRect, "표시 항목 구매 허용") && !buyDisabled)
             {
+                TraderActionLog.RecordButton("표시 항목 구매 허용");
                 settings.SetTraderBuyAllowedForAll(bulkTargets, true);
                 bulkChanged = true;
             }
             if (Widgets.ButtonText(buyDenyRect, "표시 항목 구매 해제") && !buyDisabled)
             {
+                TraderActionLog.RecordButton("표시 항목 구매 해제");
                 settings.SetTraderBuyAllowedForAll(bulkTargets, false);
                 bulkChanged = true;
             }
@@ -143,7 +144,16 @@ namespace Lilly.TraderTradeControl
             if (bulkChanged)
             {
                 TraderTradeControlMod.Instance?.WriteSettings();
-                RefreshFilteredDefs();
+                foreach (ThingDef changedDef in bulkTargets)
+                {
+                    string changedKey = DefIdentity.GetKey(changedDef);
+                    if (settings.IsTraderSellAllowed(changedDef) || settings.IsTraderBuyAllowed(changedDef))
+                        pickerSelectedKeys.Add(changedKey);
+                    else
+                        pickerSelectedKeys.Remove(changedKey);
+                }
+                if (viewFilter != TradeItemViewFilter.All)
+                    RefreshFilteredDefs();
             }
 
             y += 34f;
@@ -174,12 +184,14 @@ namespace Lilly.TraderTradeControl
                 showMissingItems: false,
                 modColumnTitle: "출처 모드",
                 categoryColumnTitle: "카테고리",
-                showStatusFilterButtons: false);
+                showStatusFilterButtons: false,
+                showNavigationCounts: false);
 
             if (rowChanged)
             {
                 TraderTradeControlMod.Instance?.WriteSettings();
-                RefreshFilteredDefs();
+                if (viewFilter != TradeItemViewFilter.All)
+                    RefreshFilteredDefs();
             }
         }
 
@@ -260,16 +272,13 @@ namespace Lilly.TraderTradeControl
                 string key = DefIdentity.GetKey(def);
                 List<string> categoryKeys = ModCategoryTreeFactory.GetThingCategoryKeys(
                     def.thingCategories);
-                List<string> searchValues = GetCategorySearchValues(def);
-
                 var item = new ModCategoryTreeItem<ThingDef>(
                     key,
                     def.LabelCap.ToString(),
                     DefSelectionUtility.GetModGroupKey(def),
                     DefSelectionUtility.GetModGroupLabel(def),
                     def,
-                    categoryKeys,
-                    searchValues);
+                    categoryKeys);
 
                 pickerItems.Add(item);
                 pickerItemsByKey[key] = item;
@@ -349,38 +358,30 @@ namespace Lilly.TraderTradeControl
             visibleCacheDirty = false;
         }
 
-        private static bool MatchesSearch(ModCategoryTreeItem<ThingDef> item, string search)
+        private bool MatchesSearch(ModCategoryTreeItem<ThingDef> item, string search)
         {
-            return Contains(item.Key, search)
+            if (Contains(item.Key, search)
                 || Contains(item.Label, search)
                 || Contains(item.ModKey, search)
                 || Contains(item.ModLabel, search)
-                || item.SearchValues.Any(value => Contains(value, search));
-        }
+                || item.SearchValues.Any(value => Contains(value, search)))
+                return true;
 
-        private static List<string> GetCategorySearchValues(ThingDef def)
-        {
-            var values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (def?.thingCategories == null)
-                return values.ToList();
-
-            foreach (ThingCategoryDef category in def.thingCategories)
+            foreach (string categoryKey in item.CategoryKeys)
             {
                 var visited = new HashSet<ThingCategoryDef>();
-                ThingCategoryDef current = category;
-                while (current != null && current != ThingCategoryDefOf.Root
-                    && visited.Add(current))
+                if (!categoryByKey.TryGetValue(categoryKey, out ThingCategoryDef current))
+                    continue;
+
+                while (current != null && current != ThingCategoryDefOf.Root && visited.Add(current))
                 {
-                    values.Add(DefIdentity.GetKey(current));
-                    values.Add(current.defName);
-                    values.Add(current.LabelCap.ToString());
+                    if (Contains(current.defName, search) || Contains(current.LabelCap.ToString(), search))
+                        return true;
                     current = current.parent;
                 }
-
-                values.Add(ThingCategoryHierarchyUtility.GetPath(category));
             }
 
-            return values.Where(value => !string.IsNullOrWhiteSpace(value)).ToList();
+            return false;
         }
 
         private static bool Contains(string value, string search)

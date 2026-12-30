@@ -14,6 +14,10 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 - Avoid price-based count calculations when market value is zero or negative.
 - Calculate trader-side aggregates using long; negative or out-of-int-range results are treated as int.MaxValue.
 
+## Mod Settings layout
+
+The Mod Settings main window separates trader groups and trade/stock options into two columns, with diagnostics in a dedicated section below.
+
 ## How to use
 
 1. Open Options > Mod Settings > Lilly Trader Trade Control.
@@ -24,7 +28,7 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 6. Use **Call Own Trader** to summon only this mod's dedicated Lilly orbital trader. The same action is available under the developer menu at `Lilly Trader > Call mod-created Lilly trader`.
 7. The target player-home map must have a powered comms console and an active orbital trade beacon. The same dedicated trader kind may be summoned multiple times; each call creates a separate TradeShip.
 8. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
-9. Use search and the radio-button view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
+9. Use search and the radio-button view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected. Large lists virtualize visible rows, and a checkbox change in the All Items view does not rebuild the entire tree.
 10. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
 
 Settings are persisted through ModSettings. Searching, changing the selected mod or category, and changing the view filter do not reset item selections. Category foldouts are transient navigation state for the current window.
@@ -54,7 +58,7 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 ## Mod-owned Lilly trader
 
 - This mod defines a dedicated `TraderKindDef` named `Lilly_OrbitalTrader`. The summon action does not randomly choose or invoke vanilla or third-party trader kinds.
-- The ship generates 15–24 tradeable ThingDefs from the `Items` category, with a base per-def count range of 1–30. The existing per-ThingDef non-stackable cap is still applied.
+- The ship generates 15–24 tradeable ThingDefs from the full `Root` ThingCategory hierarchy, with a base per-def count range of 1–30. The existing per-ThingDef non-stackable cap is still applied.
 - A separate `StockGenerator_SingleDef` generates Silver using the Mod Settings minimum and maximum. The maximum input is 2,147,483,646 because the inclusive IntRange random calculation adds one to its upper bound.
 - Its visible trader name comes from the own-trader-name setting (default `Lilly`). The custom TraderKindDef is also recognized directly, so the summoned ship belongs to the Own group.
 - Use **Call Own Trader** in Mod Settings or the developer action `Lilly Trader > Call mod-created Lilly trader`.
@@ -76,7 +80,7 @@ Use the diagnostic buttons at the bottom of Mod Settings or the `Lilly Trader` d
 - **Inspect non-stackable trader stock** logs each over-limit ThingDef, its current count, and its source mod.
 - **Enforce non-stackable stock limits now** reapplies the configured per-ThingDef limit to currently mutable trader inventories. Visitor Pawn and Caravan personal inventories are excluded.
 
-Search Player.log for `Trader inspection` or `Non-stackable stock inspection`. Under the current classification rules, every `TradeShip` is classified as `Orbital` regardless of source mod, so it is preserved by Remove Other Traders. Settlements, caravans, and visitor Pawns are also preserved as their respective groups.
+Diagnostic button clicks and detailed reports are stored separately in `Config/LillyTraderTradeControl/ButtonActions.log`. Harmony initialization and runtime errors remain in Player.log. Under the current classification rules, every `TradeShip` is classified as `Orbital` regardless of source mod, so it is preserved by Remove Other Traders. Settlements, caravans, and visitor Pawns are also preserved as their respective groups.
 
 ## Compatibility and limitations
 

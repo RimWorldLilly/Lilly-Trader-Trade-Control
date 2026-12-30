@@ -304,3 +304,11 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 보기 필터 변경은 목록 표시만 변경하며 ModSettings의 개별 품목 허용/거부 상태를 수정하지 않는다.
 - 검색, 모드/카테고리 탐색 및 현재 표시 항목 대상 일괄 작업 동작을 유지한다.
 - Windows/.NET SDK 10 CI 빌드와 DLL 자동 커밋을 확인한다.
+
+
+## 2026-12-30 전용 판매 재고 및 UI 안정화
+- Lilly_OrbitalTrader의 StockGenerator_Category 범위를 Items 단일 범주에서 Root 전체 ThingCategory 계층으로 변경한다.
+- 판매 재고 성공 여부는 Silver를 제외한 실제 판매 품목 개수로 확인한다. 0개이면 출항/성공 처리하지 않고 Root/기존 Items의 Stockable 후보 수와 생성 Def 목록을 로그로 남긴다.
+- 사용자 실행 버튼 기록과 진단 결과는 Player.log와 분리해 Config/LillyTraderTradeControl/ButtonActions.log에 저장한다.
+- Mod Settings 메인창은 상인 유형 / 거래 및 재고의 2열 패널과 하단 진단 도구 영역으로 재배치한다.
+- 대량 품목창은 Framework `showNavigationCounts: false`, 캐시된 visibleDefs 재사용 및 전체 보기의 선택 변경 목록 유지로 반복 계산을 줄인다.

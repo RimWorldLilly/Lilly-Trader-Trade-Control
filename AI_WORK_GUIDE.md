@@ -21,6 +21,7 @@
 - 상인 종류별 관리 토글: 내 상인, 방문객 Pawn, Caravan, TradeShip(궤도), Settlement, 기타 ITrader.
 - 내 상인은 ModSettings의 `ownTraderName`(기본값 `Lilly`)과 `ITrader.TraderName`의 대소문자 무시 완전 일치로 분류한다. 이 모드 전용 `Lilly_OrbitalTrader` Def는 이름 설정과 별도로 TradeShip의 DefName으로도 Own 그룹임을 판별한다. Pawn은 Visitor로, Settlement는 TraderName/TraderKind 메타데이터 조회 전에 Settlement 그룹으로 먼저 분류한다. 나머지 상인은 이름 기반 Own 판별 후 런타임 유형을 확인한다.
 - 모드 전용 궤도 상인 호출은 `LillyTraderCaller`와 XML `Lilly_OrbitalTrader` TraderKindDef를 사용한다. 바닐라/다른 모드 TraderKindDef를 무작위로 선택하지 않는다. Mod Settings 버튼과 LudeonTK DebugAction은 같은 호출 메서드를 사용한다.
+- 모드 옵션 메인창은 상인 유형 / 거래 및 재고의 2열 패널로 구성하고, 진단 도구는 하단 별도 영역에 둔다.
 - 거래 품목 창은 단일 목록이며 ThingDef마다 상인 판매와 상인 구매를 두 열로 편집한다.
 - 판매/구매는 서로 다른 방향이다. 상인 판매는 trader stock 쪽을 제한하고, 상인 구매는 플레이어 쪽의 판매 가능 목록을 제한한다.
 - 모든 품목 구매 가능은 상인 유형 토글보다 우선하며 Tradeable.TraderWillTrade, TradeUtility.EverPlayerSellable, TradeUtility.PlayerSellableNow의 실제 거래 경로에 적용한다. 신선하지 않은 품목과 시체가 착용한 의류는 계속 제외한다.
@@ -41,7 +42,11 @@
 - 일괄 허용/해제는 현재 검색·모드·카테고리·보기 필터 결과에 적용하고 적용 범위를 명시한다.
 - 프레임워크 `ModCategoryTreeState`는 창 인스턴스 필드로 유지한다. 선택 데이터는 기존 ModSettings에 남기고 탐색/접기 상태는 창 단위로만 유지한다.
 - 목록 항목은 버튼 스타일이 아니라 일반 행과 체크박스로 표시한다.
-- 대량 목록은 검색 결과를 캐시하고 스크롤 뷰에서 보이는 행만 렌더링한다.
+- 대량 목록은 검색 결과를 캐시하고 스크롤 뷰에서 보이는 행만 렌더링한다. 대량 목록에서는 Framework `showNavigationCounts: false`를 사용해 모드/카테고리별 전체 선택 개수를 매 프레임 계산하지 않는다.
+- GUI Draw마다 `visibleDefs`를 전체 복사하지 않는다. 일괄 작업은 기존 캐시 목록을 직접 사용한다.
+- 전체 보기에서 개별 항목 체크가 바뀌면 전체 목록을 재생성하지 않는다. 거래 상태 필터가 활성화된 경우에만 결과 목록을 갱신한다.
+- 사용자 실행 진단 결과와 버튼 실행 기록은 `Config/LillyTraderTradeControl/ButtonActions.log`에 기록하고 일반 런타임/오류 로그는 Player.log를 사용한다.
+- 전용 TraderKindDef 재고는 `ThingCategoryDefOf.Root` 전체 하위의 Stockable ThingDef에서 생성한다. 호출 성공 여부는 Silver가 아니라 은화 외 판매 품목 수로 판정한다.
 - 창을 닫았다 다시 열거나 검색/필터를 변경해도 선택 데이터는 ModSettings의 DefName 예외 목록에서 유지한다.
 
 ## 코드 책임
@@ -57,7 +62,7 @@
 | TraderStockGuardPatches.cs | 가격 기반 수량 및 비스택 재고 제한 |
 | OverflowGuardPatches.cs | trader-side 집계 수량 오버플로우 방어 |
 | TraderSettingsWindow.cs | 기본 Mod Settings 레이아웃, Own 식별 이름, 제거 및 호출 버튼 |
-| Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 전용 궤도 TraderKindDef 및 Items 카테고리 재고 생성기 |
+| Defs/TraderKindDefs/Lilly_OrbitalTrader.xml | 모드 전용 궤도 TraderKindDef 및 Root 전체 ThingCategory 계층 재고 생성기 |
 | OtherTraderRemoval.cs | 기타 ITrader 월드 제거 수명주기 |
 | TradeItemsWindow.cs | 별도 대량 품목 관리 UI 및 Framework 모드/카테고리 트리 연결 |
 | MyLog.cs | Verse.Log 기반 로깅 및 Debug 설정 연결 |

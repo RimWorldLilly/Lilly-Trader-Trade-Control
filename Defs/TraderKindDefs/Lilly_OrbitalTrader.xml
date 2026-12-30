@@ -13,7 +13,7 @@
         <countRange>2000~4000</countRange>
       </li>
       <li Class="StockGenerator_Category">
-        <categoryDef>Items</categoryDef>
+        <categoryDef>Root</categoryDef>
         <thingDefCountRange>15~24</thingDefCountRange>
         <countRange>1~30</countRange>
         <maxTechLevelBuy>Archotech</maxTechLevelBuy>
