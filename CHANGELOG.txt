@@ -1,3 +1,7 @@
+v1.1.23
+- [오류 수정] Pawn 상인의 TraderName 접근에서 발생하는 NullReferenceException을 방지하고, 미완성/비정상 ITrader 후보의 분류·제거 예외를 후보 단위로 격리.
+- [안전] 기타 상인 제거 로그에서 예외를 유발할 수 있는 TraderName을 읽지 않고 엔티티 유형을 사용.
+
 v1.1.22
 - [수정] About.xml modVersion의 PATCH를 main 누적 커밋 수 22에 맞춤.
 
