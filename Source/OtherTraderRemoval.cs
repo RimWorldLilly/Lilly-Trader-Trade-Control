@@ -1,0 +1,217 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Lilly;
+using RimWorld;
+using RimWorld.Planet;
+using Verse;
+using HarmonyLib;
+
+namespace Lilly.TraderTradeControl
+{
+    internal static class OtherTraderRemovalUtility
+    {
+        private static readonly HashSet<string> WarnedUnsupportedTypes =
+            new HashSet<string>(StringComparer.Ordinal);
+
+        public static bool TryRemove(ITrader trader, object entity)
+        {
+            if (!TradeFilterManager.IsOtherTraderRemoved(trader) || entity == null)
+                return false;
+
+            string traderName = trader?.TraderName ?? "Unknown";
+            try
+            {
+                if (entity is PassingShip passingShip)
+                {
+                    if (passingShip.passingShipManager == null)
+                        return false;
+
+                    passingShip.Depart();
+                    MyLog.Debug("Removed unclassified passing trader '" + traderName + "'.");
+                    return true;
+                }
+
+                if (entity is WorldObject worldObject)
+                {
+                    if (worldObject.Destroyed)
+                        return true;
+
+                    // MapParent.Destroy() also deinitializes and removes its map via PostRemove.
+                    worldObject.Destroy();
+                    MyLog.Debug("Removed unclassified world trader '" + traderName + "'.");
+                    return true;
+                }
+
+                if (entity is Thing thing)
+                {
+                    if (thing.Destroyed)
+                        return true;
+
+                    thing.Destroy(DestroyMode.Vanish);
+                    MyLog.Debug("Removed unclassified thing trader '" + traderName + "'.");
+                    return true;
+                }
+
+                string typeName = entity.GetType().FullName ?? entity.GetType().Name;
+                if (WarnedUnsupportedTypes.Add(typeName))
+                {
+                    MyLog.Warning("Other trader '" + traderName + "' uses unsupported owner type '"
+                        + typeName + "'. It remains excluded from trade lists but cannot be removed through a generic world-object lifecycle.");
+                }
+            }
+            catch (Exception exception)
+            {
+                MyLog.Error("Failed to remove other trader '" + traderName + "'.");
+                MyLog.Error(exception);
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Removes existing unclassified traders and catches entities added by third-party mods.
+    /// Thing spawn candidates are queued until the next world tick so derived SpawnSetup code
+    /// can finish before the thing is destroyed.
+    /// </summary>
+    public sealed class OtherTraderCleanupWorldComponent : WorldComponent
+    {
+        private const int CleanupIntervalTicks = 2500;
+        private int nextCleanupTick;
+        private readonly List<KeyValuePair<ITrader, object>> pendingCandidates =
+            new List<KeyValuePair<ITrader, object>>();
+
+        public OtherTraderCleanupWorldComponent(World world) : base(world)
+        {
+        }
+
+        public override void FinalizeInit(bool fromLoad)
+        {
+            base.FinalizeInit(fromLoad);
+            nextCleanupTick = 0;
+            CleanupNow();
+        }
+
+        public override void WorldComponentTick()
+        {
+            base.WorldComponentTick();
+
+            ProcessPendingCandidates();
+
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null || !settings.removeOtherTraders || Find.TickManager == null)
+                return;
+
+            int currentTick = Find.TickManager.TicksGame;
+            if (currentTick < nextCleanupTick)
+                return;
+
+            nextCleanupTick = currentTick + CleanupIntervalTicks;
+            CleanupNow();
+        }
+
+        public void QueueCandidate(ITrader trader, object entity)
+        {
+            if (trader == null || entity == null)
+                return;
+
+            if (!pendingCandidates.Any(candidate => ReferenceEquals(candidate.Value, entity)))
+                pendingCandidates.Add(new KeyValuePair<ITrader, object>(trader, entity));
+        }
+
+        private void ProcessPendingCandidates()
+        {
+            if (pendingCandidates.Count == 0)
+                return;
+
+            List<KeyValuePair<ITrader, object>> candidates =
+                new List<KeyValuePair<ITrader, object>>(pendingCandidates);
+            pendingCandidates.Clear();
+
+            foreach (KeyValuePair<ITrader, object> candidate in candidates)
+                OtherTraderRemovalUtility.TryRemove(candidate.Key, candidate.Value);
+        }
+
+        public void CleanupNow()
+        {
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null || !settings.removeOtherTraders)
+                return;
+
+            List<WorldObject> worldObjects = world?.worldObjects?.AllWorldObjects?.ToList();
+            if (worldObjects != null)
+            {
+                foreach (WorldObject worldObject in worldObjects)
+                {
+                    if (worldObject is ITrader trader)
+                        OtherTraderRemovalUtility.TryRemove(trader, worldObject);
+                }
+            }
+
+            List<Map> maps = Find.Maps?.ToList();
+            if (maps == null)
+                return;
+
+            foreach (Map map in maps)
+            {
+                if (map == null)
+                    continue;
+
+                List<PassingShip> ships = map.passingShipManager?.passingShips?.ToList();
+                if (ships != null)
+                {
+                    foreach (PassingShip ship in ships)
+                    {
+                        if (ship is ITrader trader)
+                            OtherTraderRemovalUtility.TryRemove(trader, ship);
+                    }
+                }
+
+                List<Thing> things = map.listerThings?.AllThings?.ToList();
+                if (things != null)
+                {
+                    foreach (Thing thing in things)
+                    {
+                        if (thing is ITrader trader)
+                            OtherTraderRemovalUtility.TryRemove(trader, thing);
+                    }
+                }
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(WorldObjectsHolder), nameof(WorldObjectsHolder.Add), new[] { typeof(WorldObject) })]
+    internal static class WorldObjectsHolder_Add_RemoveOtherTraders
+    {
+        [HarmonyPostfix]
+        private static void Postfix(WorldObject o)
+        {
+            if (o is ITrader trader)
+                OtherTraderRemovalUtility.TryRemove(trader, o);
+        }
+    }
+
+    [HarmonyPatch(typeof(PassingShipManager), nameof(PassingShipManager.AddShip), new[] { typeof(PassingShip) })]
+    internal static class PassingShipManager_AddShip_RemoveOtherTraders
+    {
+        [HarmonyPostfix]
+        private static void Postfix(PassingShip vis)
+        {
+            if (vis is ITrader trader)
+                OtherTraderRemovalUtility.TryRemove(trader, vis);
+        }
+    }
+
+    [HarmonyPatch(typeof(Thing), nameof(Thing.SpawnSetup), new[] { typeof(Map), typeof(bool) })]
+    internal static class Thing_SpawnSetup_RemoveOtherTraders
+    {
+        [HarmonyPostfix]
+        private static void Postfix(Thing __instance)
+        {
+            if (__instance is ITrader trader)
+                Find.World?.GetComponent<OtherTraderCleanupWorldComponent>()?
+                    .QueueCandidate(trader, __instance);
+        }
+    }
+}

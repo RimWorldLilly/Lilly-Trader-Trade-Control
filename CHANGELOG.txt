@@ -1,3 +1,8 @@
+v1.1.10
+- [상인 분류] 내 상인 이름 설정을 추가하고 기본값 Lilly를 TraderName 완전 일치로 Own 그룹에 분류.
+- [상인 제거] 미분류 기타 ITrader를 WorldObject/PassingShip/Thing 수명주기로 실제 제거하고 생성 시점 및 월드 주기 검사 추가.
+- [안전] 방문객 Pawn, 캐러밴, 궤도 TradeShip, 정착지는 기타 상인 제거 대상에서 제외.
+
 v1.1.9
 - [수정] About.xml modVersion의 PATCH를 main 누적 커밋 수 9에 맞춤.
 

@@ -1,3 +1,4 @@
+using RimWorld.Planet;
 using UnityEngine;
 using Verse;
 
@@ -6,27 +7,62 @@ namespace Lilly.TraderTradeControl
     internal static class TraderSettingsWindow
     {
         private static string maxCountBuffer = "5";
+        private static string ownTraderNameBuffer = "Lilly";
+        private static bool ownTraderNameBufferInitialized;
 
         internal static void Draw(Rect inRect, TraderTradeControlSettings settings)
         {
             float y = inRect.y + 8f;
             float halfWidth = (inRect.width - 12f) / 2f;
             bool changed = false;
+            bool ownTraderNameChanged = false;
+            bool oldRemoveOtherTraders = settings.removeOtherTraders;
 
             Widgets.Label(new Rect(inRect.x, y, inRect.width, 26f), "상인 유형별 설정 적용");
             y += 30f;
 
-            changed |= DrawToggle(new Rect(inRect.x, y, halfWidth, 28f), "방문객 상인", ref settings.applyToVisitorTraders);
-            changed |= DrawToggle(new Rect(inRect.x + halfWidth + 12f, y, halfWidth, 28f), "캐러밴 상인", ref settings.applyToCaravanTraders);
+            changed |= DrawToggle(new Rect(inRect.x, y, halfWidth, 28f),
+                "방문객 상인", ref settings.applyToVisitorTraders);
+            changed |= DrawToggle(new Rect(inRect.x + halfWidth + 12f, y, halfWidth, 28f),
+                "캐러밴 상인", ref settings.applyToCaravanTraders);
             y += 30f;
 
-            changed |= DrawToggle(new Rect(inRect.x, y, halfWidth, 28f), "궤도 상인", ref settings.applyToOrbitalTraders);
-            changed |= DrawToggle(new Rect(inRect.x + halfWidth + 12f, y, halfWidth, 28f), "정착지 상인", ref settings.applyToSettlementTraders);
+            changed |= DrawToggle(new Rect(inRect.x, y, halfWidth, 28f),
+                "궤도 상인", ref settings.applyToOrbitalTraders);
+            changed |= DrawToggle(new Rect(inRect.x + halfWidth + 12f, y, halfWidth, 28f),
+                "정착지 상인", ref settings.applyToSettlementTraders);
             y += 30f;
 
-            changed |= DrawToggle(new Rect(inRect.x, y, halfWidth, 28f), "기타 상인", ref settings.applyToOtherTraders);
-            changed |= DrawToggle(new Rect(inRect.x + halfWidth + 12f, y, halfWidth, 28f), "기타 상인 제거", ref settings.removeOtherTraders);
-            y += 38f;
+            changed |= DrawToggle(new Rect(inRect.x, y, halfWidth, 28f),
+                "내 상인", ref settings.applyToOwnTrader);
+            changed |= DrawToggle(new Rect(inRect.x + halfWidth + 12f, y, halfWidth, 28f),
+                "기타 상인", ref settings.applyToOtherTraders);
+            y += 32f;
+
+            Widgets.Label(new Rect(inRect.x, y, 132f, 28f), "내 상인 이름");
+            Rect ownNameRect = new Rect(inRect.x + 136f, y, 220f, 28f);
+            if (!ownTraderNameBufferInitialized)
+            {
+                ownTraderNameBuffer = settings.ownTraderName ?? "Lilly";
+                ownTraderNameBufferInitialized = true;
+            }
+            string updatedOwnName = Widgets.TextField(ownNameRect, ownTraderNameBuffer);
+            if (updatedOwnName != ownTraderNameBuffer)
+            {
+                ownTraderNameBuffer = updatedOwnName;
+                settings.ownTraderName = updatedOwnName;
+                changed = true;
+                ownTraderNameChanged = true;
+            }
+            TooltipHandler.TipRegion(ownNameRect,
+                "ITrader.TraderName과 대소문자를 구분하지 않고 완전히 일치하는 상인을 '내 상인'으로 분류합니다. 기본값은 Lilly입니다.");
+            y += 32f;
+
+            changed |= DrawToggle(new Rect(inRect.x, y, inRect.width, 28f),
+                "기타 상인 제거", ref settings.removeOtherTraders);
+            TooltipHandler.TipRegion(new Rect(inRect.x, y, inRect.width, 28f),
+                "내 상인 이름과 일치하지 않고 방문객/캐러밴/궤도/정착지로 분류되지 않는 ITrader만 월드에서 제거합니다.");
+            y += 34f;
 
             changed |= DrawToggle(new Rect(inRect.x, y, inRect.width, 28f),
                 "상인이 모든 품목 구매 가능", ref settings.allowAllItemsPurchasable);
@@ -49,6 +85,12 @@ namespace Lilly.TraderTradeControl
 
             if (changed)
                 TraderTradeControlMod.Instance?.WriteSettings();
+
+            if (settings.removeOtherTraders &&
+                ((!oldRemoveOtherTraders && settings.removeOtherTraders) || ownTraderNameChanged))
+            {
+                Find.World?.GetComponent<OtherTraderCleanupWorldComponent>()?.CleanupNow();
+            }
         }
 
         private static bool DrawToggle(Rect rect, string label, ref bool value)

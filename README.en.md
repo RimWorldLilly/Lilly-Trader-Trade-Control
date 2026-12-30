@@ -4,7 +4,8 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 
 ## Features
 
-- Independently enable or disable rule application for visitor, caravan, orbital, settlement, and other traders.
+- Independently enable or disable rule application for your own trader, visitors, caravans, orbital traders, settlements, and other traders.
+- The default own-trader name is **Lilly**. It matches `ITrader.TraderName` exactly, ignoring letter case.
 - Edit **Trader Sells** and **Trader Buys** in separate columns of one item-management window.
 - Browse items using the **source-mod list and hierarchical category tree** on the left, provided by Lilly Framework. Selecting a parent category includes items in its descendants.
 - **Trader can buy all items** bypasses the per-item buy selection while preserving the saved individual selections.
@@ -16,10 +17,12 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 
 1. Open Options > Mod Settings > Lilly Trader Trade Control.
 2. Select the trader groups to which the settings should apply.
-3. Enter the maximum number of generated non-stackable items. A value of 0 disables non-stackable stock generation.
-4. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
-5. Use search and the view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
-6. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
+3. The default own-trader identifier is `Lilly`. A trader whose `ITrader.TraderName` matches this exact name (case-insensitive) is classified as **Own**.
+4. Enable Remove Other Traders to remove unclassified traders other than the named own trader.
+5. Enter the maximum number of generated non-stackable items. A value of 0 disables non-stackable stock generation.
+6. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
+7. Use search and the view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected.
+8. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
 
 Settings are persisted through ModSettings. Searching, changing the selected mod or category, and changing the view filter do not reset item selections. Category foldouts are transient navigation state for the current window.
 
@@ -45,9 +48,12 @@ Trader Buys preserves vanilla market-value, category, freshness, biocoding, fact
 
 Trader-side aggregate counts are saturated at the maximum integer value when the long sum exceeds the int range or wraps to a negative result. The trader-specific guard does not alter colony-side inventory counts.
 
-## Remove Other Traders option
+## Trader classification and Remove Other Traders
 
-The current implementation excludes unclassified ITrader implementations from participating in the trade item list. It does not forcibly despawn or delete existing Pawns, caravans, or world objects. Whether physical entity removal is required remains an explicit design item in plan.md.
+- **Own** is not a special vanilla trader class. It is any `ITrader` whose `TraderName` exactly matches the configured own-trader name. The default is `Lilly`, compared without regard to letter case. Pawn traders expose the Pawn's short name; caravans expose their trader-tracker name.
+- Pawn visitors, Caravans, TradeShips, and Settlements continue to use their dedicated groups. They are not removed by Remove Other Traders.
+- **Remove Other Traders** removes unclassified `ITrader` entities that do not match the own-trader name. It uses the entity lifecycle: `WorldObject.Destroy()` (including map cleanup for map parents), `PassingShip.Depart()`, or `Thing.Destroy(Vanish)`. New unclassified traders are checked when added/spawned, and existing entities are scanned on world initialization and periodically.
+- A third-party mod may implement `ITrader` through a wrapper with no common entity-removal lifecycle. Such an object remains excluded from trade lists and is logged once per owner type, but physical removal cannot be guaranteed for that implementation.
 
 ## Compatibility and limitations
 
@@ -55,7 +61,7 @@ The current implementation excludes unclassified ITrader implementations from pa
 - Required dependencies: Harmony 3.0 and Lilly Framework
 - GTG Trader Core is an architectural reference only. It is not a required dependency and no GTG DLL/source is bundled.
 - Third-party ITrader implementations may be classified as Other.
-- The Windows/.NET SDK 10 GitHub Actions Release build succeeded, including the Lilly Framework assembly reference, compilation, and automatic DLL commit. Game loading and in-game UI/trade behavior have not yet been tested. See plan.md for verification status.
+- The Windows/.NET SDK 10 GitHub Actions Release build succeeded, including the Lilly Framework assembly reference, compilation, and automatic DLL commit. In-game verification of own-trader classification and physical removal remains pending. See plan.md for verification status.
 
 ## Development
 

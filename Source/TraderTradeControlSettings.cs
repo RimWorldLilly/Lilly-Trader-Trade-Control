@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using Verse;
@@ -6,12 +7,14 @@ namespace Lilly.TraderTradeControl
 {
     public sealed class TraderTradeControlSettings : ModSettings
     {
+        public bool applyToOwnTrader = true;
         public bool applyToVisitorTraders = true;
         public bool applyToCaravanTraders = true;
         public bool applyToOrbitalTraders = true;
         public bool applyToSettlementTraders = true;
         public bool applyToOtherTraders;
 
+        public string ownTraderName = "Lilly";
         public bool allowAllItemsPurchasable;
         public bool removeOtherTraders;
         public bool debugLogging;
@@ -24,10 +27,20 @@ namespace Lilly.TraderTradeControl
         public List<string> deniedTraderBuyDefs = new List<string>();
         public List<string> allowedTraderBuyDefs = new List<string>();
 
+        public bool IsOwnTrader(ITrader trader)
+        {
+            string configuredName = ownTraderName?.Trim();
+            string actualName = trader?.TraderName?.Trim();
+            return !string.IsNullOrEmpty(configuredName)
+                && !string.IsNullOrEmpty(actualName)
+                && string.Equals(configuredName, actualName, StringComparison.OrdinalIgnoreCase);
+        }
+
         public bool IsTraderGroupEnabled(TraderGroup group)
         {
             switch (group)
             {
+                case TraderGroup.Own: return applyToOwnTrader;
                 case TraderGroup.Visitor: return applyToVisitorTraders;
                 case TraderGroup.Caravan: return applyToCaravanTraders;
                 case TraderGroup.Orbital: return applyToOrbitalTraders;
@@ -102,11 +115,13 @@ namespace Lilly.TraderTradeControl
         public override void ExposeData()
         {
             base.ExposeData();
+            Scribe_Values.Look(ref applyToOwnTrader, "applyToOwnTrader", true);
             Scribe_Values.Look(ref applyToVisitorTraders, "applyToVisitorTraders", true);
             Scribe_Values.Look(ref applyToCaravanTraders, "applyToCaravanTraders", true);
             Scribe_Values.Look(ref applyToOrbitalTraders, "applyToOrbitalTraders", true);
             Scribe_Values.Look(ref applyToSettlementTraders, "applyToSettlementTraders", true);
             Scribe_Values.Look(ref applyToOtherTraders, "applyToOtherTraders", false);
+            Scribe_Values.Look(ref ownTraderName, "ownTraderName", "Lilly");
             Scribe_Values.Look(ref allowAllItemsPurchasable, "allowAllItemsPurchasable", false);
             Scribe_Values.Look(ref removeOtherTraders, "removeOtherTraders", false);
             Scribe_Values.Look(ref debugLogging, "debugLogging", false);
@@ -121,6 +136,7 @@ namespace Lilly.TraderTradeControl
                 deniedTraderSellDefs ??= new List<string>();
                 deniedTraderBuyDefs ??= new List<string>();
                 allowedTraderBuyDefs ??= new List<string>();
+                ownTraderName ??= "Lilly";
                 maxUnstackableItemsPerDef = System.Math.Max(0, maxUnstackableItemsPerDef);
             }
         }

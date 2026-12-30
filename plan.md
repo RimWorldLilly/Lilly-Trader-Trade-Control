@@ -22,7 +22,7 @@
 
 ### 포함
 
-- 방문객, 캐러밴, 궤도, 정착지, 기타 상인 유형별 설정 적용 토글.
+- 내 상인 이름(기본 Lilly), 방문객, 캐러밴, 궤도, 정착지, 기타 상인 유형별 설정 적용 토글.
 - ThingDef 단위 상인 판매/구매 체크를 한 창의 두 열에서 편집.
 - 모든 품목 구매 가능 옵션.
 - Lilly Framework의 좌측 모드 목록 및 계층형 ThingCategoryDef 카테고리 트리.
@@ -31,13 +31,14 @@
 - 비스택 품목 ThingDef별 최대 생성 개수, 기본 5, 정수 입력.
 - 가격 가치가 없는 품목에 대한 안전한 수량 계산.
 - trader-side 자산 합산을 long으로 처리하고 음수/범위 초과 값을 int.MaxValue로 포화.
-- 기타 상인의 거래 항목 제외 옵션.
+- 내 상인 이름과 일치하지 않는 미분류 기타 상인 엔티티 제거 옵션.
 
 ### 제외/별도 결정
 
 - 선택된 판매 품목을 원래 StockGenerator가 생성하지 않는 상인에게 강제로 재고 추가하지 않는다.
 - 구매 필터는 PlayerSellableNow의 신선도, 생체 인증, 소유 진영 등 나머지 안전 조건을 보존한다.
-- 기타 상인 제거는 현재 거래 품목에서 미분류 ITrader를 제외하는 구현이다. 월드 Pawn/Caravan/Settlement를 물리적으로 삭제하거나 despawn하지 않는다. 사용자가 이 의미까지 요구하는 것인지는 [?] 미해결.
+- 내 상인은 `ITrader.TraderName`과 `ownTraderName`이 대소문자 무시 완전 일치하는 `Own` 그룹이다. 기본 이름은 Lilly.
+- 기타 상인 제거는 Own 이름 일치 대상을 보존하고, 방문객/캐러밴/궤도/정착지 이외의 미분류 ITrader를 엔티티 수명주기에 따라 제거한다. 알려진 바닐라 유형은 유지한다.
 - GTG Trader Core는 구조 참고만 하며 바이너리나 코드 복사, 필수 의존성 추가를 하지 않는다.
 
 ## 2. 사용자 요구사항 및 수용 기준
@@ -57,6 +58,8 @@
 | REQ-11 | 일괄 체크 | 현재 표시 항목에 판매/구매 각각 허용 및 해제 가능 | [~] |
 | REQ-12 | 선택 상태 검색 필터 | 전체/판매 선택/판매 미선택/구매 선택/구매 미선택 | [~] |
 | REQ-13 | 비스택 상한 숫자 입력 | 슬라이더가 아닌 정수 필드, 기본값 5 | [~] |
+| REQ-14 | 내 상인 식별 | TraderName 완전 일치(대소문자 무시), 기본값 Lilly, 독립 Own 설정 그룹 | [~] |
+| REQ-15 | 기타 상인 물리 제거 | 미분류 ITrader 중 Own 이름 비일치 대상을 객체 종류별 제거 수명주기로 제거 | [~] |
 
 ## 3. 기술 조사 결과
 
@@ -82,8 +85,8 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 
 ### 기본 Mod Settings
 
-- 상단: 방문객, 캐러밴, 궤도, 정착지, 기타 상인 적용 토글.
-- 중단: 상인이 모든 품목 구매 가능, 기타 상인 제거.
+- 상단: 내 상인(TraderName 기본 Lilly), 방문객, 캐러밴, 궤도, 정착지, 기타 상인 적용 토글.
+- 중단: 기타 상인 제거, 상인이 모든 품목 구매 가능.
 - 숫자 입력: 비스택 품목 최대 생성 개수 (기본 5).
 - 하단: 별도 거래 품목 관리 창 열기.
 - 검색 목록 전체를 기본 Mod Settings 창에 넣지 않는다.
@@ -107,7 +110,8 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 |---|---|
 | TraderTradeControlMod.cs | 모드 진입, Settings, Harmony 시작 |
 | TraderTradeControlSettings.cs | 유형별 토글과 DefName 선택 예외 저장 |
-| TraderTypeResolver.cs | ITrader 유형 판별 |
+| TraderTypeResolver.cs | Own 이름 우선 판별 및 ITrader 유형 판별 |
+| OtherTraderRemoval.cs | 미분류 ITrader 월드 제거, 생성/추가 시점과 주기 재검사 |
 | TradeFilterManager.cs | 방향별 거래 허용 판단 |
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
 | TraderStockGuardPatches.cs | 무가치 수량 및 비스택 재고 제한 |
@@ -118,6 +122,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 
 ### 유형 판별 가정
 
+- TraderName이 ownTraderName과 일치 → 내 상인(Own), 기본값 Lilly
 - Pawn trader → 방문객
 - Caravan → 캐러밴
 - TradeShip → 궤도
@@ -151,6 +156,8 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 | TASK-10 | 새 세이브/기존 세이브/상인 유형별 게임 내 거래 테스트 | [ ] |
 | TASK-11 | 대량 ThingDef UI 성능 및 작은 창 크기 테스트 | [ ] |
 | TASK-12 | Lilly Framework 모드/카테고리 트리 연결 및 CI 참조 설정 | [x] |
+| TASK-13 | 내 상인 이름 식별(기본 Lilly) 및 별도 설정 그룹 | [~] |
+| TASK-14 | 미분류 기타 ITrader 실제 객체 제거와 주기 재검사 | [~] |
 
 ### 필수 테스트
 
@@ -160,7 +167,12 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [ ] 시장 가치 0, 음수, 유효값과 countRange 유무를 조합해 재고 수량 검사.
 - [ ] stackLimit=1 품목을 대량 생성하도록 하는 StockGenerator에서 Def별 상한 0/5/변경값 확인.
 - [ ] trader-side CountHeldBy/CountPostDealFor/TradeShip count가 overflow 상황에서 음수가 아닌지 확인.
-- [ ] Pawn, Caravan, TradeShip, Settlement 및 미분류 ITrader 테스트.
+- [ ] Pawn, Caravan, TradeShip, Settlement 및 미분류 ITrader 유형 판별 테스트.
+- [ ] ITrader.TraderName이 Lilly인 대상이 Own 그룹으로 분류되고 제거 대상에서 보호되는지 확인.
+- [ ] 내 상인 이름 비교가 대소문자를 무시하고 완전 일치하는지 확인.
+- [ ] 기타 ITrader인 WorldObject, PassingShip, Thing이 각 수명주기 API로 월드에서 제거되는지 확인.
+- [ ] 방문객 Pawn, Caravan, TradeShip, Settlement는 기타 상인 제거 설정으로 삭제되지 않는지 확인.
+- [ ] 기타 ITrader 제거를 켠 상태에서 저장 로드 및 제3자 상인 생성 시점에 정리되는지 확인.
 - [ ] 검색/거래 상태 필터/모드/카테고리/일괄 체크가 수백~수천 항목에서 반응하는지 확인.
 - [ ] 부모 카테고리 선택 시 모든 하위 카테고리 품목이 표시되는지 확인.
 - [ ] 카테고리 접기/펼치기, 검색 중 조상 경로 임시 표시, 검색 해제 후 접힘 상태 복원을 확인.
@@ -172,8 +184,8 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 
 | ID | 내용 | 영향 | 다음 확인 |
 |---|---|---|---|
-| OPEN-01 | 기타 상인 제거가 거래 제외인지 월드 개체 삭제인지 최종 의미 미확정 | 실제 제거 범위에 따라 생성/월드 패치가 달라짐 | 현재는 거래 항목 제외만 구현 |
-| OPEN-02 | 모든 타 모드 ITrader의 실제 런타임 구현 타입 | 기타 유형 오분류 가능 | 호환성 모드 조합에서 타입 조사 |
+| OPEN-01 | 일부 제3자 ITrader 구현이 Thing/WorldObject/PassingShip 이외의 래퍼일 수 있음 | 공통 엔티티 제거 수명주기가 없어 물리 제거 불가 | 거래 목록 제외 및 타입별 경고 처리; 실제 모드 사례가 나오면 전용 어댑터 조사 |
+| OPEN-02 | Pawn/Caravan/TradeShip/Settlement의 TraderName 실제 문자열과 자체 모드 표시 이름이 다를 수 있음 | ownTraderName은 `TraderName` 완전 일치이므로 문자열이 다르면 Own으로 판별되지 않음 | 인게임 상인 대화창의 실제 표시 이름과 설정 필드 비교 |
 | OPEN-03 | 모든 trader inventory 저장 경로의 합계 메서드 | 일부 제3자 상인 자산 계산은 별도 보호 필요 | 재현 로그와 스택 보유자 타입 확인 |
 | OPEN-04 | 원래 StockGenerator가 생성하지 않는 판매 품목도 강제 생성해야 하는지 | 품목 허용과 신규 재고 주입은 서로 다른 기능 | 현재는 기존 generator의 재고만 제한 |
 
@@ -190,6 +202,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 ## 10. 현재 상태
 
 - 품목 창은 Lilly Framework `ModCategoryTreeDrawer` 기반 모드 / 카테고리 / 품목 탐색으로 전환 완료. Framework 필수 의존성과 컴파일 참조를 추가했고, Windows/.NET SDK 10 Release 빌드 및 DLL 커밋까지 CI에서 성공 확인. [CI run 52712701291](https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52712701291).
+- 상인 이름 설정(기본 Lilly), Own 그룹 우선 판별, 미분류 기타 ITrader 제거 코드와 WorldComponent 재검사 및 생성 진입점 Harmony 후킹을 추가함. 이번 변경의 CI 빌드는 대기 중이며, 실제 게임 동작은 미검증.
 
 - 저장소 초기 문서/프로젝트/코드 골격 작성.
 - 빌드: GitHub Actions Windows/.NET SDK 10 Release 빌드 성공. Framework 참조 DLL 체크아웃, 빌드 및 출력 검증 단계 성공 (run 52712701291).
@@ -197,4 +210,4 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 게임 로드: 미실행.
 - 인게임 기능 테스트: 미실행.
 - 게임 로드 및 인게임 UI·거래 기능 테스트는 미실행이며 별도 검증이 필요.
-- 다음 우선 작업: Framework 트리 UI와 대량 품목 창을 게임 내에서 검증하고, 거래 방향·상인 유형·오버플로우·비스택 상한을 테스트.
+- 다음 우선 작업: Own 이름 분류와 미분류 상인 실제 제거를 인게임에서 검증하고, Framework 트리 UI·거래 방향·상인 유형·오버플로우·비스택 상한도 테스트.
