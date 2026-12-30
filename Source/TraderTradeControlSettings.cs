@@ -44,10 +44,20 @@ namespace Lilly.TraderTradeControl
         public bool IsOwnTrader(ITrader trader)
         {
             string configuredName = ownTraderName?.Trim();
-            string actualName = trader?.TraderName?.Trim();
-            return !string.IsNullOrEmpty(configuredName)
-                && !string.IsNullOrEmpty(actualName)
-                && string.Equals(configuredName, actualName, StringComparison.OrdinalIgnoreCase);
+            if (trader == null || string.IsNullOrEmpty(configuredName))
+                return false;
+
+            try
+            {
+                string actualName = trader.TraderName?.Trim();
+                return !string.IsNullOrEmpty(actualName) &&
+                    string.Equals(configuredName, actualName, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (NullReferenceException)
+            {
+                // Some modded/stale ITrader implementations expose an unsafe TraderName.
+                return false;
+            }
         }
 
         public bool IsTraderGroupEnabled(TraderGroup group)
