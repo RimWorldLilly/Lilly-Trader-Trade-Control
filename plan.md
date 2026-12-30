@@ -143,7 +143,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 | TASK-06 | 무가치 수량 및 비스택 재고 상한 | [~] |
 | TASK-07 | long 기반 trader asset 합계 및 TradeShip 보호 | [~] |
 | TASK-08 | 다른 모드 ITrader 분류 및 기타 상인 제거 동작 확정 | [?] |
-| TASK-09 | .NET SDK 10 Release 컴파일 | [ ] |
+| TASK-09 | .NET SDK 10 Release 컴파일 | [x] |
 | TASK-10 | 새 세이브/기존 세이브/상인 유형별 게임 내 거래 테스트 | [ ] |
 | TASK-11 | 대량 ThingDef UI 성능 및 작은 창 크기 테스트 | [ ] |
 
@@ -182,7 +182,8 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 ## 10. 현재 상태
 
 - 저장소 초기 문서/프로젝트/코드 골격 작성.
-- 빌드: 미실행.
+- 빌드: GitHub Actions Windows/.NET SDK 10 Release 빌드 성공 (코드 커밋 b98d42be 및 버전 메타데이터 커밋 0e67741d 기준).
+- DLL: Assemblies/LillyTraderTradeControl.dll 생성 및 저장소 커밋 확인.
 - 게임 로드: 미실행.
 - 인게임 기능 테스트: 미실행.
-- 다음 우선 작업: CI 빌드 결과와 실제 RimWorld 1.7 참조 API를 검증하고 컴파일/런타임 오류 수정.
+- 다음 우선 작업: 실제 RimWorld 1.7 게임에서 거래 방향, 상인 유형, 대량 품목 창, 오버플로우 재현 및 비스택 상한을 검증.

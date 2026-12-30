@@ -54,7 +54,7 @@ The current implementation excludes unclassified ITrader implementations from pa
 - Required dependency: Harmony 3.0
 - GTG Trader Core is an architectural reference only. It is not a required dependency and no GTG DLL/source is bundled.
 - Third-party ITrader implementations may be classified as Other.
-- Build and in-game trade tests are not yet marked complete. See plan.md for verification status.
+- The Windows/.NET SDK 10 GitHub Actions Release build succeeded. Game loading and in-game trade behavior have not yet been tested. See plan.md for verification status.
 
 ## Development
 

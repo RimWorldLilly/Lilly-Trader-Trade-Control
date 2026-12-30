@@ -1,3 +1,7 @@
+v1.1.6
+- [문서] GitHub 기본 README.md 자리표시자를 프로젝트 안내로 교체하고 CI 빌드 검증 결과를 README/plan.md에 반영.
+- [수정] About.xml modVersion의 PATCH를 main 누적 커밋 수 6에 맞춤.
+
 v1.1.5
 - [수정] About.xml modVersion의 PATCH를 main 누적 커밋 수 5에 맞춤.
 - [문서] 초기 저장소와 구현 및 자동 DLL 빌드 커밋의 CHANGELOG 버전을 실제 커밋 수에 맞게 정리.
