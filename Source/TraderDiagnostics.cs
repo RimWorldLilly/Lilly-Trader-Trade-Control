@@ -285,7 +285,7 @@ namespace Lilly.TraderTradeControl
             {
                 List<Thing> traderGoods = trader.Goods?.Where(thing => thing != null).ToList()
                     ?? new List<Thing>();
-                List<Thing> playerGoods = trader.ColonyThingsWillingToBuy
+                List<Thing> playerGoods = trader.ColonyThingsWillingToBuy(TradeSession.playerNegotiator)
                     ?.Where(thing => thing != null).ToList() ?? new List<Thing>();
 
                 int acceptedTraderGoods = traderGoods.Count(thing =>
