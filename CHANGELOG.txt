@@ -1,3 +1,6 @@
+v1.1.37
+- [빌드 수정] LillyTraderCaller 진단 재고 목록의 List<T> 사용에 필요한 System.Collections.Generic 참조 추가.
+
 v1.1.36
 - [구매 경로 수정] GTG Trader Core에서 확인한 Tradeable.TraderWillTrade 및 TradeUtility.PlayerSellableNow 경로를 직접 패치. 모든 품목 구매 가능은 상인 유형 토글과 개별 선택보다 우선하고, 비신선 품목과 시체가 입은 의류는 계속 제외.
 - [전용 상인 재고 회귀 수정] 초기 정상 생성 흐름에 없던 TradeShip.GenerateThings 완료 후 강제 비스택 재고 제거와 호출자 중복 상한 적용을 제거. StockGeneratorUtility/TraderStock ThingSetMaker 단계 제한은 유지.
