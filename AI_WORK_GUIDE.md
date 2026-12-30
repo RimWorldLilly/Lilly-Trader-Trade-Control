@@ -18,7 +18,7 @@
 ## 핵심 설계
 
 - 상인 종류별 관리 토글: 내 상인, 방문객 Pawn, Caravan, TradeShip(궤도), Settlement, 기타 ITrader.
-- 내 상인은 ModSettings의 `ownTraderName`(기본값 `Lilly`)과 `ITrader.TraderName`의 대소문자 무시 완전 일치로 분류한다. 이 모드 전용 `Lilly_OrbitalTrader` Def는 이름 설정과 별도로 DefName으로도 Own 그룹임을 판별한다. Own 우선 판별이 기본 런타임 유형 판별보다 앞선다.
+- 내 상인은 ModSettings의 `ownTraderName`(기본값 `Lilly`)과 `ITrader.TraderName`의 대소문자 무시 완전 일치로 분류한다. 이 모드 전용 `Lilly_OrbitalTrader` Def는 이름 설정과 별도로 TradeShip의 DefName으로도 Own 그룹임을 판별한다. Pawn은 안전을 위해 먼저 Visitor로 분류하고, 그 외에는 이름 기반 Own 판별 후 런타임 유형을 확인한다. Settlement는 로드 중 초기화되지 않은 `Settlement_TraderTracker.TraderKind` getter를 호출하지 않도록 TraderKind 접근 전에 Settlement 그룹으로 분류한다.
 - 모드 전용 궤도 상인 호출은 `LillyTraderCaller`와 XML `Lilly_OrbitalTrader` TraderKindDef를 사용한다. 바닐라/다른 모드 TraderKindDef를 무작위로 선택하지 않는다. Mod Settings 버튼과 LudeonTK DebugAction은 같은 호출 메서드를 사용한다.
 - 거래 품목 창은 단일 목록이며 ThingDef마다 상인 판매와 상인 구매를 두 열로 편집한다.
 - 판매/구매는 서로 다른 방향이다. 상인 판매는 trader stock 쪽을 제한하고, 상인 구매는 플레이어 쪽의 판매 가능 목록을 제한한다.
@@ -49,7 +49,7 @@
 |---|---|
 | TraderTradeControlMod.cs | 모드 진입, ModSettings 로드, Harmony 초기화 |
 | TraderTradeControlSettings.cs | 상인 그룹/품목 예외/수량 설정 저장 |
-| TraderTypeResolver.cs | Own 이름 우선 판별 및 활성 ITrader 런타임 유형 판별 |
+| TraderTypeResolver.cs | Pawn/Settlement 안전 분류, Own 이름 판별 및 TradeShip 전용 Def 판별 |
 | OtherTraderRemoval.cs | 월드 초기화/주기 스캔 및 WorldObject, PassingShip, Thing 수명주기별 미분류 상인 제거 |
 | TradeFilterManager.cs | 방향별 거래 허용 판단 |
 | TradePatches.cs | TraderKindDef/TradeDeal/TradeUtility 패치 |
@@ -65,7 +65,7 @@
 
 - API 시그니처의 조사 근거는 RimWorld 1.7 RimWorldLib의 Assembly-CSharp 소스와 프로젝트 참조 DLL이다. 실제 CI 빌드 및 게임 테스트는 별도로 해야 한다.
 - Framework 공개 API 사용 전 `Skills/category-tree-picker/SKILL.md`와 해당 저장소 공개 소스를 확인한다. `ModCategoryTreeDrawer`는 탐색 UI만 소유하고 품목 선택/ModSettings 저장/거래 동작은 이 모드가 계속 소유한다.
-- 실제 거래창의 ITrader 구현 타입이 예상과 다르면 TraderTypeResolver를 수정하고 각 유형의 테스트를 갱신한다.
+- 실제 거래창의 ITrader 구현 타입이 예상과 다르면 TraderTypeResolver를 수정하고 각 유형의 테스트를 갱신한다. 특히 Settlement는 세이브 로드 초기화 중 `TraderKind` getter를 직접 호출하지 않으며, 유형 판별은 Settlement 런타임 타입을 우선 사용한다.
 - 호출 시 `LillyTraderCaller`는 플레이어 정착지 맵, 작동 중인 Building_CommsConsole, Building_OrbitalTradeBeacon.AllPowered 조건을 확인한다. 동일한 TraderKindDef의 TradeShip이 이미 있어도 추가 호출을 허용한다. TradeShip 이름을 PassingShipManager.AddShip보다 먼저 설정해 기타 상인 제거 패치에서 Own으로 인식되도록 한다.
 - removeOtherTraders는 Own 이름 일치 대상을 제외하고, 방문객/캐러밴/궤도/정착지로 분류되지 않는 미분류 ITrader만 물리 제거한다. WorldObject, PassingShip, Thing의 생성/추가 진입점과 WorldComponent 재검사를 함께 사용한다. 별도 래퍼 등 공통 수명주기가 없는 제3자 구현은 물리 제거하지 못하므로 거래 UI를 유지하고 제거 불가 경고를 유형별 한 번 기록한다. 제거 설정은 거래 양쪽 목록을 억제하는 용도로 사용하지 않는다.
 - `ITrader.TraderName`은 유형별 실제 표시 이름이다. Pawn 상인은 Pawn LabelShort, 캐러밴은 trader tracker 이름을 반환하므로 DefName이나 모드 이름과 혼동하지 않는다.

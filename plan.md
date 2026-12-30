@@ -271,3 +271,11 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 현재 거래 세션 점검 버튼을 추가해 ITrader.Goods, ITrader.ColonyThingsWillingToBuy와 각 거래 필터 통과 개수를 Player.log에 기록.
 - Pawn/Caravan 개인 소지품은 비스택 재고 점검에서 별도 건수로 분리.
 - 코드 컴파일/CI 및 인게임 거래 UI 동작 검증은 별도 확인 대상이며, 완료로 간주하지 않는다.
+
+
+## 2026-12-30 Settlement 상인 유형 판별 오류 수정
+
+- 세이브 로드의 WorldComponent.FinalizeInit에서 Settlement 상인을 정리할 때 `Settlement_TraderTracker.TraderKind`가 아직 초기화되지 않아 발생하던 NullReferenceException을 수정.
+- `TraderTypeResolver`에서 Pawn은 기존과 같이 먼저 Visitor로 분류하고, 이름 기반 Own 판별을 유지한 뒤 Settlement/Caravan을 런타임 타입으로 분류하도록 변경.
+- 전용 `Lilly_OrbitalTrader` DefName 검사는 TradeShip에 한해 수행해 Settlement의 TraderKind getter를 호출하지 않도록 보호.
+- 코드 및 문서 변경은 반영 대상이며, Windows CI 빌드 결과와 실제 게임의 기존 세이브 로드 검증은 별도로 확인해야 한다.
