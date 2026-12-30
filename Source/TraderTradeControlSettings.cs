@@ -34,6 +34,15 @@ namespace Lilly.TraderTradeControl
                 System.Math.Min(MaxSafeSilverStock, lillyTraderSilverMax));
         }
 
+        public void NormalizeForSave()
+        {
+            ownTraderName ??= "Lilly";
+            deniedTraderSellDefs ??= new List<string>();
+            deniedTraderBuyDefs ??= new List<string>();
+            allowedTraderBuyDefs ??= new List<string>();
+            NormalizeNumericSettings();
+        }
+
         // Selling is enabled by default; this list stores explicit exclusions.
         public List<string> deniedTraderSellDefs = new List<string>();
 
@@ -157,13 +166,10 @@ namespace Lilly.TraderTradeControl
             Scribe_Collections.Look(ref deniedTraderBuyDefs, "deniedTraderBuyDefs", LookMode.Value);
             Scribe_Collections.Look(ref allowedTraderBuyDefs, "allowedTraderBuyDefs", LookMode.Value);
 
-            if (Scribe.mode == LoadSaveMode.PostLoadInit)
+            if (Scribe.mode == LoadSaveMode.PostLoadInit ||
+                Scribe.mode == LoadSaveMode.Saving)
             {
-                deniedTraderSellDefs ??= new List<string>();
-                deniedTraderBuyDefs ??= new List<string>();
-                allowedTraderBuyDefs ??= new List<string>();
-                ownTraderName ??= "Lilly";
-                NormalizeNumericSettings();
+                NormalizeForSave();
             }
         }
 

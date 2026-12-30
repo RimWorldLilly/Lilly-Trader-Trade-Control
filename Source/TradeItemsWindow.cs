@@ -70,6 +70,12 @@ namespace Lilly.TraderTradeControl
 
         public override Vector2 InitialSize => new Vector2(1180f, 760f);
 
+        public override void PostClose()
+        {
+            base.PostClose();
+            TraderTradeControlMod.Instance?.WriteSettings();
+        }
+
         public override void DoWindowContents(Rect inRect)
         {
             float y = inRect.y;
@@ -232,9 +238,18 @@ namespace Lilly.TraderTradeControl
             TradeItemViewFilter filter,
             string label)
         {
-            Rect rect = new Rect(x, y, width, height);
             bool selected = viewFilter == filter;
-            if (Widgets.RadioButtonLabeled(rect, label, selected) && !selected)
+            Rect radioRect = new Rect(x, y + (height - 24f) * 0.5f, 24f, 24f);
+            Rect labelRect = new Rect(radioRect.xMax + 4f, y,
+                Mathf.Max(0f, width - 28f), height);
+
+            bool clicked = Widgets.RadioButton(
+                new Vector2(radioRect.x, radioRect.y), selected);
+            Widgets.Label(labelRect, label);
+            if (Widgets.ButtonInvisible(labelRect, true))
+                clicked = true;
+
+            if (clicked && !selected)
             {
                 viewFilter = filter;
                 TraderActionLog.RecordButton("품목 보기 필터 변경", FilterLabel(filter));

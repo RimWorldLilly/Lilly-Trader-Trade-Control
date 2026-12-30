@@ -1,3 +1,8 @@
+v1.1.52
+- [설정 저장 수정] TraderTradeControlMod.WriteSettings에서 활성 ModSettings 객체의 연결을 확인하고 NormalizeForSave 후 settings.Write()로 직접 기록. 저장 예외는 Player.log에 출력.
+- [저장 보강] 거래 품목 관리 창에서 개별/일괄 변경 직후 저장하고 창을 닫을 때도 다시 저장.
+- [UI] 거래 품목 보기 필터의 라디오 원형 표시를 이름 왼쪽에 배치하고 텍스트 영역도 클릭 가능하도록 변경.
+
 v1.1.47
 - [문서 정리] AI_WORK_GUIDE의 파일 책임 표에서 생성기 항목이 한 줄에 붙던 줄바꿈 오류 수정.
 

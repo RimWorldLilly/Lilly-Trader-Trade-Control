@@ -37,6 +37,31 @@ namespace Lilly.TraderTradeControl
             TraderSettingsWindow.Draw(inRect, settings);
         }
 
+        public override void WriteSettings()
+        {
+            if (settings == null)
+            {
+                base.WriteSettings();
+                return;
+            }
+
+            try
+            {
+                if (!ReferenceEquals(settings.Mod, this))
+                    throw new InvalidOperationException(
+                        "TraderTradeControlSettings is not attached to the active TraderTradeControlMod instance.");
+
+                settings.NormalizeForSave();
+                settings.Write();
+                MyLog.Debug("Mod Settings saved successfully for " + Content.FolderName + ".");
+            }
+            catch (Exception exception)
+            {
+                MyLog.Error("Failed to save Lilly Trader Trade Control Mod Settings.");
+                MyLog.Error(exception);
+            }
+        }
+
         private static void ApplyHarmonyPatchesSafely(Harmony harmony, Assembly assembly)
         {
             Type[] patchTypes;

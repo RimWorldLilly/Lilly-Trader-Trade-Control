@@ -38,7 +38,7 @@
 - 검색 입력 왼쪽에 반드시 검색 : 라벨을 둔다.
 - 좌측 탐색은 프레임워크 `ModCategoryTreeDrawer`의 모드 / 계층형 카테고리 / 품목 3열 구성을 사용한다.
 - 검색 입력은 프레임워크 `DrawSearchOnly`를 사용하고 한국어 표시 라벨은 `검색 :`이다.
-- 보기 필터: 전체, 판매 선택됨, 판매 선택 안 됨, 구매 선택됨, 구매 선택 안 됨.
+- 보기 필터: 전체, 판매 선택됨, 판매 선택 안 됨, 구매 선택됨, 구매 선택 안 됨. 각 선택지는 라디오 표시를 항목 텍스트 왼쪽에 배치하고 원형 표시와 텍스트를 모두 클릭할 수 있게 한다.
 - 일괄 허용/해제는 현재 검색·모드·카테고리·보기 필터 결과에 적용하고 적용 범위를 명시한다.
 - 프레임워크 `ModCategoryTreeState`는 창 인스턴스 필드로 유지한다. 선택 데이터는 기존 ModSettings에 남기고 탐색/접기 상태는 창 단위로만 유지한다.
 - 목록 항목은 버튼 스타일이 아니라 일반 행과 체크박스로 표시한다.
@@ -46,6 +46,7 @@
 - GUI Draw마다 `visibleDefs`를 전체 복사하지 않는다. 일괄 작업은 기존 캐시 목록을 직접 사용한다. 검색 및 개수 행과 라디오 필터는 별도 행으로 그린다.
 - 전체 보기에서 개별 항목 체크가 바뀌면 전체 목록을 재생성하지 않는다. 거래 상태 필터가 활성화된 경우에만 결과 목록을 갱신한다.
 - 사용자 실행 진단 결과와 버튼 실행 기록은 `Config/LillyTraderTradeControl/ButtonActions.log`에 기록하고 일반 런타임/오류 로그는 Player.log를 사용한다.
+- 설정 변경은 `TraderTradeControlMod.WriteSettings()`에서 활성 `TraderTradeControlSettings.Mod` 연결을 검증한 뒤 `settings.NormalizeForSave()` 및 `settings.Write()`로 즉시 저장한다. 품목 관리 창의 개별/일괄 편집 직후와 `PostClose()`에서도 저장한다. 저장 예외는 Player.log에 기록하며 조용히 무시하지 않는다.
 - 전용 TraderKindDef 재고는 사용자 정의 `StockGenerator_LillyRootCategory`가 `Root.DescendantThingDefs`에서 `TraderCanSell()` 및 `maxTechLevelGenerate` 조건을 만족하는 ThingDef를 중복 없이 선택해 생성한다. 바닐라 `StockGenerator_Category.GenerateThings` 구현에 대한 제3자 패치 영향을 피하되, `StockGeneratorUtility.TryMakeForStock`과 바닐라 TraderStock의 `PostGeneratedForTrader` 처리는 유지한다. Silver는 별도 SingleDef 생성기에서만 만든다. 호출 성공 여부는 Silver가 아니라 은화 외 판매 품목 수로 판정한다.
 - 창을 닫았다 다시 열거나 검색/필터를 변경해도 선택 데이터는 ModSettings의 DefName 예외 목록에서 유지한다.
 

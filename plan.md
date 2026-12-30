@@ -327,3 +327,12 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 아이템 생성은 바닐라 `StockGeneratorUtility.TryMakeForStock`을 유지하고, 최종 `ThingSetMaker_TraderStock`가 수행하는 `PostGeneratedForTrader` 흐름을 유지한다.
 - 생성 후보/선택/실제 Thing 수량/실패 Def 및 Trader Sells 설정 통과 개수를 ButtonActions.log에 기록한다.
 - 빌드 성공과 실제 게임 거래창 표시 성공은 구분한다. 인게임에서 생성 및 표시를 확인해야 최종 검증 완료로 처리한다.
+
+
+## 2026-12-30 Mod Settings 저장 및 라디오 위치 보강
+
+- `TraderTradeControlMod.WriteSettings()`를 명시적으로 구현해 현재 ModSettings 객체가 활성 모드 인스턴스에 연결됐는지 확인하고, 숫자/문자열/목록 데이터를 정규화한 뒤 `ModSettings.Write()`로 직접 저장한다.
+- 저장 예외는 숨기지 않고 Player.log에 기록한다.
+- 거래 품목 관리 창의 개별 항목/일괄 변경 뒤 저장을 유지하고, 창의 `PostClose()`에서도 재저장해 닫기 전 마지막 상태를 플러시한다.
+- 보기 필터 라디오 버튼 원형 표시를 텍스트 왼쪽으로 이동하고 텍스트 클릭도 같은 선택 동작을 수행하게 한다.
+- CI 컴파일과 DLL 커밋은 인게임 저장/재시작 검증과 별개로 확인한다.
