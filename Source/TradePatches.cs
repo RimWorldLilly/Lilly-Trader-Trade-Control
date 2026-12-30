@@ -53,6 +53,15 @@ namespace Lilly.TraderTradeControl
     [HarmonyPatch]
     internal static class Tradeable_TraderWillTrade_AllItemsPurchasablePatch
     {
+        private static bool Prepare()
+        {
+            if (TargetMethod() != null)
+                return true;
+
+            MyLog.Warning("Skipping TraderWillTrade patch because the property getter is unavailable in this RimWorld version.");
+            return false;
+        }
+
         private static MethodBase TargetMethod()
         {
             return AccessTools.PropertyGetter(typeof(Tradeable), "TraderWillTrade");
@@ -69,6 +78,15 @@ namespace Lilly.TraderTradeControl
     [HarmonyPatch]
     internal static class TradeUtility_PlayerSellableNow_AllItemsPurchasablePatch
     {
+        private static bool Prepare()
+        {
+            if (TargetMethod() != null)
+                return true;
+
+            MyLog.Warning("Skipping PlayerSellableNow patch because the expected Thing overload is unavailable in this RimWorld version.");
+            return false;
+        }
+
         private static MethodBase TargetMethod()
         {
             return AccessTools.Method(typeof(TradeUtility), "PlayerSellableNow", new[] { typeof(Thing) });

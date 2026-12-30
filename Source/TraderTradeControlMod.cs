@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using Lilly;
@@ -17,7 +19,11 @@ namespace Lilly.TraderTradeControl
             Instance = this;
             settings = GetSettings<TraderTradeControlSettings>();
             MyLog.DebugEnabledProvider = () => settings.debugLogging;
-            new Harmony("Lilly.TraderTradeControl").PatchAll(Assembly.GetExecutingAssembly());
+
+            ApplyHarmonyPatchesSafely(
+                new Harmony("Lilly.TraderTradeControl"),
+                Assembly.GetExecutingAssembly());
+
             MyLog.Message("Trader Trade Control initialized.");
         }
 
@@ -29,6 +35,41 @@ namespace Lilly.TraderTradeControl
         public override void DoSettingsWindowContents(UnityEngine.Rect inRect)
         {
             TraderSettingsWindow.Draw(inRect, settings);
+        }
+
+        private static void ApplyHarmonyPatchesSafely(Harmony harmony, Assembly assembly)
+        {
+            Type[] patchTypes;
+            try
+            {
+                patchTypes = assembly.GetTypes();
+            }
+            catch (ReflectionTypeLoadException exception)
+            {
+                MyLog.Error("Some mod types could not be loaded while discovering Harmony patches. Continuing with available types.");
+                MyLog.Error(exception);
+                patchTypes = exception.Types.Where(type => type != null).ToArray();
+            }
+
+            foreach (Type patchType in patchTypes)
+            {
+                if (patchType == null ||
+                    !Attribute.IsDefined(patchType, typeof(HarmonyPatch), false))
+                    continue;
+
+                try
+                {
+                    // Isolate every patch class. One missing or incompatible RimWorld
+                    // target must not abort the Mod constructor and hide Mod Settings.
+                    harmony.CreateClassProcessor(patchType).Patch();
+                }
+                catch (Exception exception)
+                {
+                    MyLog.Error("Failed to apply Harmony patch class '" + patchType.FullName +
+                        "'. Other patches and the Mod Settings menu will remain available.");
+                    MyLog.Error(exception);
+                }
+            }
         }
     }
 }

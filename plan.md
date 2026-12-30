@@ -289,3 +289,10 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - GTG Trader Core DLL에서 확인한 `Patch_Tradeable_TraderWillTrade`와 `Patch_TradeUtility_PlayerSellable` 패치 경로를 RimWorld 1.7 코드에 독립 구현했다. 첨부 DLL의 Assembly-CSharp 참조는 1.6이므로 DLL/코드를 의존성으로 포함하지 않는다.
 - 전용 Lilly 상인 재고는 생성 직후 추가로 파괴적 상한을 적용하지 않는다. 생성기 유틸리티와 TraderStock ThingSetMaker 단계 제한만 사용한다.
 - 전용 상인 호출 로그에 StockGenerator 수, Goods 개수, Silver 총량과 생성 Def 목록을 남긴다.
+
+
+## 2026-12-30 Mod Settings 초기화 안정화
+- Harmony 전체 `PatchAll()` 호출에서 개별 Harmony patch class 적용으로 변경한다.
+- 하나의 patch target이 누락되거나 시그니처가 달라 실패하더라도 나머지 패치와 `Mod Settings` 등록은 계속 진행한다.
+- `TraderWillTrade` getter 및 `PlayerSellableNow(Thing)` 동적 대상은 `Prepare()`에서 존재 여부를 확인하고, 없으면 해당 패치만 경고 후 생략한다.
+- CI 빌드 성공 여부 및 인게임 옵션 표시 복구는 별도 확인한다.

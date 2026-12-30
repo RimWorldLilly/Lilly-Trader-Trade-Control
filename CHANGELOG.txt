@@ -1,3 +1,7 @@
+v1.1.41
+- [모드 옵션 복구/초기화 안정성] Harmony 패치를 클래스별로 적용하고 개별 실패를 격리. 일부 패치의 대상 메서드가 없거나 시그니처가 달라도 모드 생성자 전체가 중단되지 않으므로 Mod Settings 등록을 유지.
+- [API 호환성] TraderWillTrade 및 PlayerSellableNow 런타임 대상이 없는 경우 해당 패치만 건너뛰고 Player.log에 경고 기록.
+
 v1.1.39
 - [버전] About.xml modVersion을 main 누적 커밋 수 39에 맞춤.
 

@@ -82,6 +82,7 @@ Player.log에서 `Trader inspection` 또는 `Non-stackable stock inspection`을 
 
 - 대상 게임: RimWorld 1.7
 - 필수 의존성: Harmony 3.0, Lilly Framework
+- Harmony 호환 패치는 클래스별로 독립 적용합니다. 현재 게임 버전에 없는 일부 패치 대상은 경고를 남기고 건너뛰며, 이 때문에 모드 옵션 초기화 전체가 중단되지 않도록 처리합니다.
 - GTG Trader Core는 설계 참고 자료이며 의존성으로 요구하거나 DLL/코드를 포함하지 않습니다.
 - 다른 모드의 고유 ITrader 또는 상인 생성 파이프라인은 유형 판별 결과에 따라 기타 상인으로 처리될 수 있습니다.
 - Windows/.NET SDK 10 GitHub Actions Release 빌드에서 컴파일과 Assemblies DLL 자동 커밋을 확인했습니다. 실제 게임에서의 상인 호출, 제거, 재고 상한 적용은 별도 검증 대상입니다.

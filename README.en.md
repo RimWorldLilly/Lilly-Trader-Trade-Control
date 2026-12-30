@@ -82,6 +82,7 @@ Search Player.log for `Trader inspection` or `Non-stackable stock inspection`. U
 
 - Target: RimWorld 1.7
 - Required dependencies: Harmony 3.0 and Lilly Framework
+- Harmony patches are applied independently by class. A patch targeting an API unavailable in the current game version is skipped with a warning instead of aborting mod initialization and hiding the settings entry.
 - GTG Trader Core is an architectural reference only. It is not a required dependency and no GTG DLL/source is bundled.
 - Third-party ITrader implementations may be classified as Other.
 - The Windows/.NET SDK 10 GitHub Actions Release build succeeded, including compilation and automatic DLL commit. In-game verification of trader arrival, removal, and stock-cap enforcement remains pending.

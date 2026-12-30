@@ -11,6 +11,7 @@
 - RootNamespace: Lilly.TraderTradeControl
 - PackageId: Lilly.TraderTradeControl
 - Harmony ID: Lilly.TraderTradeControl
+- Harmony 초기화: `TraderTradeControlMod`가 패치 클래스를 개별 적용하고 실패를 클래스 단위로 격리한다. 특정 API 대상이 없는 경우 해당 패치만 건너뛰며 Mod Settings 생성자/메뉴를 중단시키지 않는다. 동적 `TargetMethod()` 패치는 `Prepare()`에서 대상 존재를 검사하고, 누락 시 경고 로그를 남긴다.
 - 프레임워크 UI: `Lilly.Framework.dll`의 `Lilly.Framework.UI.ModCategoryTreeDrawer` 사용
 - 필수 의존성: Harmony 3.0 (brrainz.harmony), Lilly Framework (Lilly.Framework)
 - 라이선스: 자체 작성 코드 GPL-3.0-only. GTG Trader Core는 참고만 했으며 해당 바이너리/코드를 저장소에 포함하지 않는다.
