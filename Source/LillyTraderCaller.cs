@@ -11,6 +11,20 @@ namespace Lilly.TraderTradeControl
     {
         public const string TraderKindDefName = "Lilly_OrbitalTrader";
         private const string DefaultTraderName = "Lilly";
+        private static int preparedStockCallDepth;
+
+        internal static bool IsPreparedStockCallActive => preparedStockCallDepth > 0;
+
+        internal static void EnterPreparedStockCall()
+        {
+            preparedStockCallDepth++;
+        }
+
+        internal static void ExitPreparedStockCall()
+        {
+            if (preparedStockCallDepth > 0)
+                preparedStockCallDepth--;
+        }
 
         public static bool TryCallFromSettings()
         {
@@ -97,7 +111,15 @@ namespace Lilly.TraderTradeControl
                 // Match vanilla orbital-trader arrival ordering: register the ship before
                 // generating stock so holder ownership and trader stock patches see it.
                 map.passingShipManager.AddShip(newShip);
-                newShip.GenerateThings();
+                EnterPreparedStockCall();
+                try
+                {
+                    newShip.GenerateThings();
+                }
+                finally
+                {
+                    ExitPreparedStockCall();
+                }
 
                 if (!stockCache.TryTransferPreparedStock(newShip, map.Tile, out string stockCacheReport))
                 {

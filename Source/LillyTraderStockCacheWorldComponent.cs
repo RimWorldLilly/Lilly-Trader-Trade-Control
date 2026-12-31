@@ -20,11 +20,11 @@ namespace Lilly.TraderTradeControl
         private const int CandidateDefsPerTick = 160;
         private const int MinValuedDefCount = 25;
         private const int MaxValuedDefCount = 40;
-        private const int MaxStackableUnitsPerDef = 1500;
-        private const int MaxThingStacksPerDef = 8;
-        private const int MaxGeneratedThingStacks = 500;
+        internal const int MaxStackableUnitsPerDef = 1500;
+        internal const int MaxThingStacksPerDef = 8;
+        internal const int MaxGeneratedThingStacks = 500;
         private const int RetryDelayTicks = 2500;
-        private const double MaximumOvershootRatio = 1.10d;
+        internal const double MaximumOvershootRatio = 1.10d;
         private static int nextRandomSeed;
 
         private ThingOwner<Thing> cachedGoods;
@@ -64,14 +64,14 @@ namespace Lilly.TraderTradeControl
         private bool summonWhenReady;
         private int queuedSummonTileId = -1;
 
-        private sealed class CandidateSnapshot
+        internal sealed class CandidateSnapshot
         {
             public string DefName;
             public float BaseMarketValue;
             public int StackLimit;
         }
 
-        private sealed class SettingsSnapshot
+        internal sealed class SettingsSnapshot
         {
             public int MinimumValue;
             public int MaximumValue;
@@ -79,7 +79,7 @@ namespace Lilly.TraderTradeControl
             public int MaxValuelessDefs;
         }
 
-        private sealed class StockPlan
+        internal sealed class StockPlan
         {
             public int TargetValue;
             public int EligibleValuedDefs;
@@ -87,7 +87,7 @@ namespace Lilly.TraderTradeControl
             public List<StockPlanEntry> Entries = new List<StockPlanEntry>();
         }
 
-        private sealed class StockPlanEntry
+        internal sealed class StockPlanEntry
         {
             public string DefName;
             public int Count;
@@ -652,7 +652,7 @@ namespace Lilly.TraderTradeControl
             }
         }
 
-        private static StockPlan BuildStockPlan(
+        internal static StockPlan BuildStockPlan(
             List<CandidateSnapshot> candidates, SettingsSnapshot settings, int seed)
         {
             // Worker thread: copied strings/numbers and System.Random only.
@@ -764,6 +764,11 @@ namespace Lilly.TraderTradeControl
 
             Shuffle(plan.Entries, random);
             return plan;
+        }
+
+        internal static int NextSeed()
+        {
+            return Environment.TickCount ^ Interlocked.Increment(ref nextRandomSeed);
         }
 
         private static List<CandidateSnapshot> SelectWeightedWithoutReplacement(
