@@ -25,6 +25,36 @@ namespace Lilly.TraderTradeControl
         public int lillyTraderStockValueMax = 60000;
         public int maxValuelessStockDefs = 5;
 
+        public int maxGeneratedStockStacks = DefaultMaxGeneratedStockStacks;
+        public int minValuedStockDefs = DefaultMinValuedStockDefs;
+        public int maxValuedStockDefs = DefaultMaxValuedStockDefs;
+        public int stockCandidateDefsPerTick = DefaultStockCandidateDefsPerTick;
+        public int stockGenerationDefsPerTick = DefaultStockGenerationDefsPerTick;
+        public int stockRetryDelayTicks = DefaultStockRetryDelayTicks;
+        public int stockMarketValueOvershootPercent = DefaultStockMarketValueOvershootPercent;
+        public int minValuelessStackableCountPerDef = DefaultMinValuelessStackableCountPerDef;
+        public int maxValuelessStackableCountPerDef = DefaultMaxValuelessStackableCountPerDef;
+        public int maxValuelessNonStackableCountPerDef = DefaultMaxValuelessNonStackableCountPerDef;
+        public int stockPriceWeightExponentPercent = DefaultStockPriceWeightExponentPercent;
+        public int stockPriceWeightMaxMarketValue = DefaultStockPriceWeightMaxMarketValue;
+        public int stockCountVariationPercent = DefaultStockCountVariationPercent;
+        public int otherTraderCleanupIntervalTicks = DefaultOtherTraderCleanupIntervalTicks;
+
+        public const int DefaultMaxGeneratedStockStacks = 500;
+        public const int DefaultMinValuedStockDefs = 25;
+        public const int DefaultMaxValuedStockDefs = 40;
+        public const int DefaultStockCandidateDefsPerTick = 160;
+        public const int DefaultStockGenerationDefsPerTick = 1;
+        public const int DefaultStockRetryDelayTicks = 2500;
+        public const int DefaultStockMarketValueOvershootPercent = 110;
+        public const int DefaultMinValuelessStackableCountPerDef = 5;
+        public const int DefaultMaxValuelessStackableCountPerDef = 30;
+        public const int DefaultMaxValuelessNonStackableCountPerDef = 3;
+        public const int DefaultStockPriceWeightExponentPercent = 35;
+        public const int DefaultStockPriceWeightMaxMarketValue = 1000000;
+        public const int DefaultStockCountVariationPercent = 15;
+        public const int DefaultOtherTraderCleanupIntervalTicks = 2500;
+
         // IntRange.RandomInRange uses max + 1 for an inclusive upper bound.
         public const int MaxSafeSilverStock = int.MaxValue - 1;
         public const int MaxSafeStockMarketValue = 1000000000;
@@ -40,7 +70,25 @@ namespace Lilly.TraderTradeControl
                 System.Math.Min(MaxSafeStockMarketValue, lillyTraderStockValueMin));
             lillyTraderStockValueMax = System.Math.Max(lillyTraderStockValueMin,
                 System.Math.Min(MaxSafeStockMarketValue, lillyTraderStockValueMax));
-            maxValuelessStockDefs = System.Math.Max(0, System.Math.Min(20, maxValuelessStockDefs));
+            maxValuelessStockDefs = System.Math.Max(0, System.Math.Min(500, maxValuelessStockDefs));
+            maxGeneratedStockStacks = System.Math.Max(1, System.Math.Min(10000, maxGeneratedStockStacks));
+            minValuedStockDefs = System.Math.Max(0, System.Math.Min(500, minValuedStockDefs));
+            maxValuedStockDefs = System.Math.Max(minValuedStockDefs, System.Math.Min(500, maxValuedStockDefs));
+            stockCandidateDefsPerTick = System.Math.Max(1, System.Math.Min(10000, stockCandidateDefsPerTick));
+            stockGenerationDefsPerTick = System.Math.Max(1, System.Math.Min(50, stockGenerationDefsPerTick));
+            stockRetryDelayTicks = System.Math.Max(60, System.Math.Min(600000, stockRetryDelayTicks));
+            stockMarketValueOvershootPercent = System.Math.Max(100, System.Math.Min(200, stockMarketValueOvershootPercent));
+            minValuelessStackableCountPerDef = System.Math.Max(1, System.Math.Min(100000, minValuelessStackableCountPerDef));
+            maxValuelessStackableCountPerDef = System.Math.Max(minValuelessStackableCountPerDef,
+                System.Math.Min(100000, maxValuelessStackableCountPerDef));
+            maxValuelessNonStackableCountPerDef = System.Math.Max(0,
+                System.Math.Min(10000, maxValuelessNonStackableCountPerDef));
+            stockPriceWeightExponentPercent = System.Math.Max(0, System.Math.Min(100, stockPriceWeightExponentPercent));
+            stockPriceWeightMaxMarketValue = System.Math.Max(1,
+                System.Math.Min(MaxSafeStockMarketValue, stockPriceWeightMaxMarketValue));
+            stockCountVariationPercent = System.Math.Max(0, System.Math.Min(50, stockCountVariationPercent));
+            otherTraderCleanupIntervalTicks = System.Math.Max(60,
+                System.Math.Min(600000, otherTraderCleanupIntervalTicks));
         }
 
         public void NormalizeForSave()
@@ -173,6 +221,20 @@ namespace Lilly.TraderTradeControl
             Scribe_Values.Look(ref lillyTraderStockValueMin, "lillyTraderStockValueMin", 30000);
             Scribe_Values.Look(ref lillyTraderStockValueMax, "lillyTraderStockValueMax", 60000);
             Scribe_Values.Look(ref maxValuelessStockDefs, "maxValuelessStockDefs", 5);
+            Scribe_Values.Look(ref maxGeneratedStockStacks, "maxGeneratedStockStacks", DefaultMaxGeneratedStockStacks);
+            Scribe_Values.Look(ref minValuedStockDefs, "minValuedStockDefs", DefaultMinValuedStockDefs);
+            Scribe_Values.Look(ref maxValuedStockDefs, "maxValuedStockDefs", DefaultMaxValuedStockDefs);
+            Scribe_Values.Look(ref stockCandidateDefsPerTick, "stockCandidateDefsPerTick", DefaultStockCandidateDefsPerTick);
+            Scribe_Values.Look(ref stockGenerationDefsPerTick, "stockGenerationDefsPerTick", DefaultStockGenerationDefsPerTick);
+            Scribe_Values.Look(ref stockRetryDelayTicks, "stockRetryDelayTicks", DefaultStockRetryDelayTicks);
+            Scribe_Values.Look(ref stockMarketValueOvershootPercent, "stockMarketValueOvershootPercent", DefaultStockMarketValueOvershootPercent);
+            Scribe_Values.Look(ref minValuelessStackableCountPerDef, "minValuelessStackableCountPerDef", DefaultMinValuelessStackableCountPerDef);
+            Scribe_Values.Look(ref maxValuelessStackableCountPerDef, "maxValuelessStackableCountPerDef", DefaultMaxValuelessStackableCountPerDef);
+            Scribe_Values.Look(ref maxValuelessNonStackableCountPerDef, "maxValuelessNonStackableCountPerDef", DefaultMaxValuelessNonStackableCountPerDef);
+            Scribe_Values.Look(ref stockPriceWeightExponentPercent, "stockPriceWeightExponentPercent", DefaultStockPriceWeightExponentPercent);
+            Scribe_Values.Look(ref stockPriceWeightMaxMarketValue, "stockPriceWeightMaxMarketValue", DefaultStockPriceWeightMaxMarketValue);
+            Scribe_Values.Look(ref stockCountVariationPercent, "stockCountVariationPercent", DefaultStockCountVariationPercent);
+            Scribe_Values.Look(ref otherTraderCleanupIntervalTicks, "otherTraderCleanupIntervalTicks", DefaultOtherTraderCleanupIntervalTicks);
 
             Scribe_Collections.Look(ref deniedTraderSellDefs, "deniedTraderSellDefs", LookMode.Value);
             Scribe_Collections.Look(ref deniedTraderBuyDefs, "deniedTraderBuyDefs", LookMode.Value);

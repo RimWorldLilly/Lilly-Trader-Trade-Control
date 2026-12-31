@@ -17,12 +17,9 @@ namespace Lilly.TraderTradeControl
     /// </summary>
     public sealed class LillyTraderStockCacheWorldComponent : WorldComponent, IThingHolder
     {
-        private const int CandidateDefsPerTick = 160;
-        private const int MinValuedDefCount = 25;
-        private const int MaxValuedDefCount = 40;
-        internal const int MaxGeneratedThingStacks = 500;
-        private const int RetryDelayTicks = 2500;
-        internal const double MaximumOvershootRatio = 1.10d;
+        internal static int MaxGeneratedThingStacks =>
+            System.Math.Max(1, TraderTradeControlMod.CurrentSettings?.maxGeneratedStockStacks
+                ?? TraderTradeControlSettings.DefaultMaxGeneratedStockStacks);
         private static int nextRandomSeed;
 
         private ThingOwner<Thing> cachedGoods;
@@ -75,6 +72,19 @@ namespace Lilly.TraderTradeControl
             public int MaximumValue;
             public int MaxNonStackablePerDef;
             public int MaxValuelessDefs;
+            public int MaxGeneratedThingStacks;
+            public int MinValuedDefCount;
+            public int MaxValuedDefCount;
+            public int CandidateDefsPerTick;
+            public int GenerationDefsPerTick;
+            public int RetryDelayTicks;
+            public int MarketValueOvershootPercent;
+            public int MinValuelessStackableCountPerDef;
+            public int MaxValuelessStackableCountPerDef;
+            public int MaxValuelessNonStackableCountPerDef;
+            public int PriceWeightExponentPercent;
+            public int PriceWeightMaxMarketValue;
+            public int CountVariationPercent;
         }
 
         internal sealed class StockPlan
@@ -407,6 +417,19 @@ namespace Lilly.TraderTradeControl
                 + settings.lillyTraderStockValueMax + "|"
                 + settings.maxUnstackableItemsPerDef + "|"
                 + settings.maxValuelessStockDefs + "|"
+                + settings.maxGeneratedStockStacks + "|"
+                + settings.minValuedStockDefs + "|"
+                + settings.maxValuedStockDefs + "|"
+                + settings.stockCandidateDefsPerTick + "|"
+                + settings.stockGenerationDefsPerTick + "|"
+                + settings.stockRetryDelayTicks + "|"
+                + settings.stockMarketValueOvershootPercent + "|"
+                + settings.minValuelessStackableCountPerDef + "|"
+                + settings.maxValuelessStackableCountPerDef + "|"
+                + settings.maxValuelessNonStackableCountPerDef + "|"
+                + settings.stockPriceWeightExponentPercent + "|"
+                + settings.stockPriceWeightMaxMarketValue + "|"
+                + settings.stockCountVariationPercent + "|"
                 + denied;
         }
 
@@ -472,7 +495,20 @@ namespace Lilly.TraderTradeControl
                 MinimumValue = settings.lillyTraderStockValueMin,
                 MaximumValue = settings.lillyTraderStockValueMax,
                 MaxNonStackablePerDef = settings.maxUnstackableItemsPerDef,
-                MaxValuelessDefs = settings.maxValuelessStockDefs
+                MaxValuelessDefs = settings.maxValuelessStockDefs,
+                MaxGeneratedThingStacks = settings.maxGeneratedStockStacks,
+                MinValuedDefCount = settings.minValuedStockDefs,
+                MaxValuedDefCount = settings.maxValuedStockDefs,
+                CandidateDefsPerTick = settings.stockCandidateDefsPerTick,
+                GenerationDefsPerTick = settings.stockGenerationDefsPerTick,
+                RetryDelayTicks = settings.stockRetryDelayTicks,
+                MarketValueOvershootPercent = settings.stockMarketValueOvershootPercent,
+                MinValuelessStackableCountPerDef = settings.minValuelessStackableCountPerDef,
+                MaxValuelessStackableCountPerDef = settings.maxValuelessStackableCountPerDef,
+                MaxValuelessNonStackableCountPerDef = settings.maxValuelessNonStackableCountPerDef,
+                PriceWeightExponentPercent = settings.stockPriceWeightExponentPercent,
+                PriceWeightMaxMarketValue = settings.stockPriceWeightMaxMarketValue,
+                CountVariationPercent = settings.stockCountVariationPercent
             };
             scanSettingsSignature = BuildSettingsSignature(settings);
             scanTileId = requestedTileId;
@@ -498,7 +534,9 @@ namespace Lilly.TraderTradeControl
             {
                 int processed = 0;
                 bool finished = false;
-                while (processed < CandidateDefsPerTick)
+                int defsPerTick = scanSettings?.CandidateDefsPerTick
+                    ?? TraderTradeControlSettings.DefaultStockCandidateDefsPerTick;
+                while (processed < defsPerTick)
                 {
                     if (!candidateEnumerator.MoveNext())
                     {
@@ -578,7 +616,20 @@ namespace Lilly.TraderTradeControl
                 MinimumValue = scanSettings.MinimumValue,
                 MaximumValue = scanSettings.MaximumValue,
                 MaxNonStackablePerDef = scanSettings.MaxNonStackablePerDef,
-                MaxValuelessDefs = scanSettings.MaxValuelessDefs
+                MaxValuelessDefs = scanSettings.MaxValuelessDefs,
+                MaxGeneratedThingStacks = scanSettings.MaxGeneratedThingStacks,
+                MinValuedDefCount = scanSettings.MinValuedDefCount,
+                MaxValuedDefCount = scanSettings.MaxValuedDefCount,
+                CandidateDefsPerTick = scanSettings.CandidateDefsPerTick,
+                GenerationDefsPerTick = scanSettings.GenerationDefsPerTick,
+                RetryDelayTicks = scanSettings.RetryDelayTicks,
+                MarketValueOvershootPercent = scanSettings.MarketValueOvershootPercent,
+                MinValuelessStackableCountPerDef = scanSettings.MinValuelessStackableCountPerDef,
+                MaxValuelessStackableCountPerDef = scanSettings.MaxValuelessStackableCountPerDef,
+                MaxValuelessNonStackableCountPerDef = scanSettings.MaxValuelessNonStackableCountPerDef,
+                PriceWeightExponentPercent = scanSettings.PriceWeightExponentPercent,
+                PriceWeightMaxMarketValue = scanSettings.PriceWeightMaxMarketValue,
+                CountVariationPercent = scanSettings.CountVariationPercent
             };
             int seed = Environment.TickCount ^ Interlocked.Increment(ref nextRandomSeed);
             statusText = "상품 종류와 목표 가치를 백그라운드에서 계산 중...";
@@ -680,10 +731,12 @@ namespace Lilly.TraderTradeControl
                     && (candidate.StackLimit > 1 || nonStackLimit > 0))
                 .ToList();
 
+            int minValuedDefs = Math.Max(0, settings.MinValuedDefCount);
+            int maxValuedDefs = Math.Max(minValuedDefs, settings.MaxValuedDefCount);
             int desiredCount = availableValued.Count == 0
                 ? 0
                 : Math.Min(availableValued.Count,
-                    random.Next(MinValuedDefCount, MaxValuedDefCount + 1));
+                    random.Next(minValuedDefs, maxValuedDefs + 1));
             double remainingBudget = target;
 
             while (plan.Entries.Count < desiredCount && availableValued.Count > 0)
@@ -694,8 +747,10 @@ namespace Lilly.TraderTradeControl
                 if (affordable.Count == 0)
                     break;
 
-                CandidateSnapshot candidate =
-                    SelectWeightedWithoutReplacement(affordable, 1, random)[0];
+                CandidateSnapshot candidate = SelectWeightedWithoutReplacement(
+                    affordable, 1, random,
+                    settings.PriceWeightExponentPercent / 100d,
+                    settings.PriceWeightMaxMarketValue)[0];
                 availableValued.Remove(candidate);
 
                 double unitValue = Math.Max(0.01d, candidate.BaseMarketValue);
@@ -706,7 +761,9 @@ namespace Lilly.TraderTradeControl
 
                 int remainingDefSlots = Math.Max(1, desiredCount - plan.Entries.Count);
                 double perDefBudget = remainingBudget / remainingDefSlots;
-                double variation = 0.85d + random.NextDouble() * 0.30d;
+                double variationPercent = Math.Max(0, settings.CountVariationPercent) / 100d;
+                double variation = (1d - variationPercent)
+                    + random.NextDouble() * variationPercent * 2d;
                 double requestedUnits = Math.Floor(perDefBudget * variation / unitValue);
                 double requestedCount = Math.Min(affordableUnits, Math.Max(1d, requestedUnits));
                 if (candidate.StackLimit <= 1)
@@ -737,8 +794,9 @@ namespace Lilly.TraderTradeControl
                         continue;
 
                     int count = candidate.StackLimit <= 1
-                        ? Math.Min(nonStackLimit, Math.Max(1, Math.Min(3, nonStackLimit)))
-                        : random.Next(5, 31);
+                        ? Math.Min(nonStackLimit, settings.MaxValuelessNonStackableCountPerDef)
+                        : random.Next(settings.MinValuelessStackableCountPerDef,
+                            settings.MaxValuelessStackableCountPerDef + 1);
                     if (count <= 0)
                         continue;
 
@@ -762,7 +820,8 @@ namespace Lilly.TraderTradeControl
         }
 
         private static List<CandidateSnapshot> SelectWeightedWithoutReplacement(
-            List<CandidateSnapshot> source, int count, Random random)
+            List<CandidateSnapshot> source, int count, Random random,
+            double priceWeightExponent, int priceWeightMaxMarketValue)
         {
             var remaining = new List<CandidateSnapshot>(source);
             var selected = new List<CandidateSnapshot>(Math.Max(0, count));
@@ -771,16 +830,18 @@ namespace Lilly.TraderTradeControl
                 double totalWeight = 0d;
                 for (int i = 0; i < remaining.Count; i++)
                 {
-                    double value = Math.Max(1d, Math.Min(1000000d, remaining[i].BaseMarketValue));
-                    totalWeight += 1d / Math.Pow(value, 0.35d);
+                    double value = Math.Max(1d, Math.Min(
+                        Math.Max(1, priceWeightMaxMarketValue), remaining[i].BaseMarketValue));
+                    totalWeight += 1d / Math.Pow(value, priceWeightExponent);
                 }
 
                 double roll = random.NextDouble() * totalWeight;
                 int chosenIndex = remaining.Count - 1;
                 for (int i = 0; i < remaining.Count; i++)
                 {
-                    double value = Math.Max(1d, Math.Min(1000000d, remaining[i].BaseMarketValue));
-                    roll -= 1d / Math.Pow(value, 0.35d);
+                    double value = Math.Max(1d, Math.Min(
+                        Math.Max(1, priceWeightMaxMarketValue), remaining[i].BaseMarketValue));
+                    roll -= 1d / Math.Pow(value, priceWeightExponent);
                     if (roll <= 0d)
                     {
                         chosenIndex = i;
@@ -809,84 +870,90 @@ namespace Lilly.TraderTradeControl
             if (planEntries == null)
                 return;
 
-            if (generatedStackCount >= MaxGeneratedThingStacks || planIndex >= planEntries.Count)
+            int defsPerTick = Math.Max(1, scanSettings?.GenerationDefsPerTick
+                ?? TraderTradeControlSettings.DefaultStockGenerationDefsPerTick);
+            int processedDefs = 0;
+            while (planEntries != null
+                && processedDefs < defsPerTick
+                && generatedStackCount < MaxGeneratedThingStacksForScan
+                && planIndex < planEntries.Count)
             {
-                CompletePreparation();
-                return;
-            }
-
-            StockPlanEntry entry = planEntries[planIndex++];
-            if (!entry.CandidateWasValueless && generatedMarketValue >= targetMarketValue)
-                return;
-
-            try
-            {
-                ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(entry.DefName);
-                if (def == null || !def.tradeability.TraderCanSell())
+                StockPlanEntry entry = planEntries[planIndex++];
+                processedDefs++;
+                if (!entry.CandidateWasValueless && generatedMarketValue >= targetMarketValue)
+                    continue;
+                try { GenerateSinglePlannedDef(entry); }
+                catch (Exception exception)
                 {
                     skippedPlanEntryCount++;
-                    TraderActionLog.WriteReport("Lilly 상품 재고 항목 건너뜀",
-                        "ThingDef=" + entry.DefName
-                        + "; Reason=" + (def == null ? "Def not found" : "No longer trader-sellable"));
-                    return;
+                    MyLog.Warning("Could not prepare stock for ThingDef '" + entry.DefName
+                        + "': " + exception.GetType().Name + ": " + exception.Message);
+                    TraderActionLog.WriteReport("Lilly 상품 재고 항목 예외",
+                        "ThingDef=" + entry.DefName + "; " + exception);
                 }
-
-                TraderKindDef traderKind =
-                    DefDatabase<TraderKindDef>.GetNamedSilentFail(LillyTraderCaller.TraderKindDefName);
-                if (traderKind == null)
-                {
-                    FailPreparation("전용 TraderKindDef를 찾지 못했습니다.");
-                    return;
-                }
-
-                int acceptedThingCount = 0;
-                int remainingStackCapacity = MaxGeneratedThingStacks - generatedStackCount;
-                long maxUnitsForRemainingStacks = (long)Math.Max(1, def.stackLimit) * remainingStackCapacity;
-                int requestedCount = (int)Math.Min((long)entry.Count, maxUnitsForRemainingStacks);
-                foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, requestedCount, null))
-                {
-                    if (thing == null)
-                        continue;
-                    thing.PostGeneratedForTrader(traderKind, new PlanetTile(scanTileId), null);
-                    if (TryStoreGeneratedThing(thing, entry.DefName))
-                        acceptedThingCount++;
-                    if (generatedStackCount >= MaxGeneratedThingStacks)
-                        break;
-                }
-
-                if (acceptedThingCount > 0)
-                    generatedDefCount++;
-                else
-                {
-                    skippedPlanEntryCount++;
-                    TraderActionLog.WriteReport("Lilly 상품 재고 항목 생성 결과 0",
-                        "ThingDef=" + entry.DefName
-                        + "; PlannedCount=" + entry.Count
-                        + "; EstimatedUnitValue=" + entry.EstimatedUnitValue.ToString("F1", CultureInfo.InvariantCulture)
-                        + "; TargetMarketValue=" + targetMarketValue.ToString("F0", CultureInfo.InvariantCulture)
-                        + "; ActualMarketValue=" + generatedMarketValue.ToString("F0", CultureInfo.InvariantCulture));
-                }
-                statusText = "상품 생성 중... " + planIndex + " / " + planEntries.Count
-                    + " (" + cachedGoods.Count + "스택)";
             }
-            catch (Exception exception)
-            {
-                skippedPlanEntryCount++;
-                MyLog.Warning("Could not prepare stock for ThingDef '" + entry.DefName
-                    + "': " + exception.GetType().Name + ": " + exception.Message);
-                TraderActionLog.WriteReport("Lilly 상품 재고 항목 예외",
-                    "ThingDef=" + entry.DefName + "; " + exception);
-            }
-
-            if (generatedStackCount >= MaxGeneratedThingStacks || planIndex >= planEntries.Count)
+            if (planEntries != null
+                && (generatedStackCount >= MaxGeneratedThingStacksForScan || planIndex >= planEntries.Count))
                 CompletePreparation();
         }
+
+        private void GenerateSinglePlannedDef(StockPlanEntry entry)
+        {
+            ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(entry.DefName);
+            if (def == null || !def.tradeability.TraderCanSell())
+            {
+                skippedPlanEntryCount++;
+                TraderActionLog.WriteReport("Lilly 상품 재고 항목 건너뜀",
+                    "ThingDef=" + entry.DefName
+                    + "; Reason=" + (def == null ? "Def not found" : "No longer trader-sellable"));
+                return;
+            }
+            TraderKindDef traderKind =
+                DefDatabase<TraderKindDef>.GetNamedSilentFail(LillyTraderCaller.TraderKindDefName);
+            if (traderKind == null)
+            {
+                FailPreparation("전용 TraderKindDef를 찾지 못했습니다.");
+                return;
+            }
+
+            int acceptedThingCount = 0;
+            int remainingStackCapacity = MaxGeneratedThingStacksForScan - generatedStackCount;
+            long maxUnitsForRemainingStacks = (long)Math.Max(1, def.stackLimit) * remainingStackCapacity;
+            int requestedCount = (int)Math.Min((long)entry.Count, maxUnitsForRemainingStacks);
+            foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, requestedCount, null))
+            {
+                if (thing == null) continue;
+                thing.PostGeneratedForTrader(traderKind, new PlanetTile(scanTileId), null);
+                if (TryStoreGeneratedThing(thing, entry.DefName))
+                    acceptedThingCount++;
+                if (generatedStackCount >= MaxGeneratedThingStacksForScan)
+                    break;
+            }
+
+            if (acceptedThingCount > 0)
+                generatedDefCount++;
+            else
+            {
+                skippedPlanEntryCount++;
+                TraderActionLog.WriteReport("Lilly 상품 재고 항목 생성 결과 0",
+                    "ThingDef=" + entry.DefName
+                    + "; PlannedCount=" + entry.Count
+                    + "; EstimatedUnitValue=" + entry.EstimatedUnitValue.ToString("F1", CultureInfo.InvariantCulture)
+                    + "; TargetMarketValue=" + targetMarketValue.ToString("F0", CultureInfo.InvariantCulture)
+                    + "; ActualMarketValue=" + generatedMarketValue.ToString("F0", CultureInfo.InvariantCulture));
+            }
+            statusText = "상품 생성 중... " + planIndex + " / " + planEntries.Count
+                + " (" + cachedGoods.Count + "스택)";
+        }
+
+        private int MaxGeneratedThingStacksForScan => Math.Max(1,
+            scanSettings?.MaxGeneratedThingStacks ?? MaxGeneratedThingStacks);
 
         private bool TryStoreGeneratedThing(Thing thing, string defName)
         {
             if (thing == null || thing.Destroyed || thing.stackCount <= 0)
                 return false;
-            if (generatedStackCount >= MaxGeneratedThingStacks)
+            if (generatedStackCount >= MaxGeneratedThingStacksForScan)
             {
                 thing.Destroy(DestroyMode.Vanish);
                 return false;
@@ -903,7 +970,9 @@ namespace Lilly.TraderTradeControl
             bool hasValue = unitValue > 0f && !float.IsNaN(unitValue) && !float.IsInfinity(unitValue);
             if (hasValue)
             {
-                double ceiling = targetMarketValue * MaximumOvershootRatio;
+                double ceiling = targetMarketValue
+                    * ((scanSettings?.MarketValueOvershootPercent
+                        ?? TraderTradeControlSettings.DefaultStockMarketValueOvershootPercent) / 100d);
                 double remaining = Math.Max(0d, ceiling - generatedMarketValue);
                 int allowedUnits = (int)Math.Min(thing.stackCount, Math.Floor(remaining / unitValue));
                 if (allowedUnits <= 0)
@@ -994,7 +1063,9 @@ namespace Lilly.TraderTradeControl
             cachedTileId = -1;
             cachedSettingsSignature = null;
             cachedGoods?.ClearAndDestroyContents(DestroyMode.Vanish);
-            retryAtTick = (Find.TickManager?.TicksGame ?? 0) + RetryDelayTicks;
+            int retryDelay = scanSettings?.RetryDelayTicks
+                ?? TraderTradeControlSettings.DefaultStockRetryDelayTicks;
+            retryAtTick = (Find.TickManager?.TicksGame ?? 0) + retryDelay;
             statusText = reason + " 다음 재시도까지 대기합니다.";
             TraderActionLog.WriteReport("Lilly 상품 재고 준비 실패",
                 reason + "; ScannedDefs=" + scannedDefCount

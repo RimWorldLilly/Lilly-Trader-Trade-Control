@@ -77,12 +77,26 @@ namespace Lilly.TraderTradeControl
                 yield break;
             }
 
+            settings?.NormalizeNumericSettings();
             var settingsSnapshot = new LillyTraderStockCacheWorldComponent.SettingsSnapshot
             {
                 MinimumValue = settings?.lillyTraderStockValueMin ?? 30000,
                 MaximumValue = settings?.lillyTraderStockValueMax ?? 60000,
                 MaxNonStackablePerDef = settings?.maxUnstackableItemsPerDef ?? 5,
-                MaxValuelessDefs = settings?.maxValuelessStockDefs ?? 5
+                MaxValuelessDefs = settings?.maxValuelessStockDefs ?? 5,
+                MaxGeneratedThingStacks = settings?.maxGeneratedStockStacks ?? TraderTradeControlSettings.DefaultMaxGeneratedStockStacks,
+                MinValuedDefCount = settings?.minValuedStockDefs ?? TraderTradeControlSettings.DefaultMinValuedStockDefs,
+                MaxValuedDefCount = settings?.maxValuedStockDefs ?? TraderTradeControlSettings.DefaultMaxValuedStockDefs,
+                CandidateDefsPerTick = settings?.stockCandidateDefsPerTick ?? TraderTradeControlSettings.DefaultStockCandidateDefsPerTick,
+                GenerationDefsPerTick = settings?.stockGenerationDefsPerTick ?? TraderTradeControlSettings.DefaultStockGenerationDefsPerTick,
+                RetryDelayTicks = settings?.stockRetryDelayTicks ?? TraderTradeControlSettings.DefaultStockRetryDelayTicks,
+                MarketValueOvershootPercent = settings?.stockMarketValueOvershootPercent ?? TraderTradeControlSettings.DefaultStockMarketValueOvershootPercent,
+                MinValuelessStackableCountPerDef = settings?.minValuelessStackableCountPerDef ?? TraderTradeControlSettings.DefaultMinValuelessStackableCountPerDef,
+                MaxValuelessStackableCountPerDef = settings?.maxValuelessStackableCountPerDef ?? TraderTradeControlSettings.DefaultMaxValuelessStackableCountPerDef,
+                MaxValuelessNonStackableCountPerDef = settings?.maxValuelessNonStackableCountPerDef ?? TraderTradeControlSettings.DefaultMaxValuelessNonStackableCountPerDef,
+                PriceWeightExponentPercent = settings?.stockPriceWeightExponentPercent ?? TraderTradeControlSettings.DefaultStockPriceWeightExponentPercent,
+                PriceWeightMaxMarketValue = settings?.stockPriceWeightMaxMarketValue ?? TraderTradeControlSettings.DefaultStockPriceWeightMaxMarketValue,
+                CountVariationPercent = settings?.stockCountVariationPercent ?? TraderTradeControlSettings.DefaultStockCountVariationPercent
             };
 
             LillyTraderStockCacheWorldComponent.StockPlan plan =
@@ -101,7 +115,7 @@ namespace Lilly.TraderTradeControl
 
             foreach (LillyTraderStockCacheWorldComponent.StockPlanEntry entry in plan.Entries)
             {
-                if (generatedStackCount >= LillyTraderStockCacheWorldComponent.MaxGeneratedThingStacks)
+                if (generatedStackCount >= settingsSnapshot.MaxGeneratedThingStacks)
                     break;
                 if (!entry.CandidateWasValueless && generatedMarketValue >= targetMarketValue)
                     continue;
@@ -116,7 +130,7 @@ namespace Lilly.TraderTradeControl
                 List<Thing> accepted = new List<Thing>();
                 try
                 {
-                    int remainingStackCapacity = LillyTraderStockCacheWorldComponent.MaxGeneratedThingStacks - generatedStackCount;
+                    int remainingStackCapacity = settingsSnapshot.MaxGeneratedThingStacks - generatedStackCount;
                     long maxUnitsForRemainingStacks = (long)Math.Max(1, def.stackLimit) * remainingStackCapacity;
                     int requestedCount = (int)Math.Min((long)entry.Count, maxUnitsForRemainingStacks);
                     foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, requestedCount, faction))
@@ -124,7 +138,7 @@ namespace Lilly.TraderTradeControl
                         if (thing == null || thing.Destroyed || thing.stackCount <= 0)
                             continue;
 
-                        if (generatedStackCount >= LillyTraderStockCacheWorldComponent.MaxGeneratedThingStacks)
+                        if (generatedStackCount >= settingsSnapshot.MaxGeneratedThingStacks)
                         {
                             thing.Destroy(DestroyMode.Vanish);
                             break;
@@ -135,6 +149,7 @@ namespace Lilly.TraderTradeControl
                             entry.DefName,
                             targetMarketValue,
                             settingsSnapshot.MaxValuelessDefs,
+                            settingsSnapshot.MarketValueOvershootPercent / 100d,
                             actualValuelessDefNames,
                             ref generatedMarketValue))
                         {
@@ -144,7 +159,7 @@ namespace Lilly.TraderTradeControl
 
                         generatedStackCount++;
                         accepted.Add(thing);
-                        if (generatedStackCount >= LillyTraderStockCacheWorldComponent.MaxGeneratedThingStacks)
+                        if (generatedStackCount >= settingsSnapshot.MaxGeneratedThingStacks)
                             break;
                     }
                 }
@@ -197,6 +212,7 @@ namespace Lilly.TraderTradeControl
             string defName,
             double targetMarketValue,
             int maxValuelessDefs,
+            double maximumOvershootRatio,
             HashSet<string> actualValuelessDefNames,
             ref double generatedMarketValue)
         {
@@ -215,7 +231,7 @@ namespace Lilly.TraderTradeControl
             bool hasValue = unitValue > 0f && !float.IsNaN(unitValue) && !float.IsInfinity(unitValue);
             if (hasValue)
             {
-                double ceiling = targetMarketValue * LillyTraderStockCacheWorldComponent.MaximumOvershootRatio;
+                double ceiling = targetMarketValue * maximumOvershootRatio;
                 double remaining = Math.Max(0d, ceiling - generatedMarketValue);
                 int allowedUnits = (int)Math.Min(thing.stackCount, Math.Floor(remaining / unitValue));
                 if (allowedUnits <= 0)

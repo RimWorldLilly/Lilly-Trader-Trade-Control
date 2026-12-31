@@ -29,9 +29,9 @@
 - 구매 목록의 기본 선택 상태는 vanilla Tradeability.PlayerCanSell()을 반영한다. 명시적 허용/거부 예외는 DefName으로 저장한다.
 - 비스택 품목 상한은 ThingDef별로 적용한다. 기본값 5, 0은 생성 금지.
 - 전용 Lilly 상인의 상품 재고는 LillyTraderStockCacheWorldComponent가 준비한다. 기존 deniedTraderSellDefs 목록을 후보 필터로 그대로 사용하며, 별도 판매 목록을 만들지 않는다.
-- 상품 총가치 목표는 별도 최소/최대 설정(기본 30,000~60,000)이며 Silver는 합산하지 않는다. 각 생성 Thing의 MarketValue × stackCount를 계산하고 110% 초과를 방지한다.
+- 상품 총가치 목표는 별도 최소/최대 설정(기본 30,000~60,000)이며 Silver는 합산하지 않는다. 실제 생성 가치 초과 허용률은 고급 설정에서 조정한다(기본 110%). 스택형 품목의 품목별 수량 제한은 두지 않고 전체 스택 상한을 사용한다.
 - BaseMarketValue가 0 이하인 후보와 실제 Thing.MarketValue가 0 이하로 생성된 상품은 가치 합산에서 제외하고 별도 서로 다른 Def 상한(기본 5종)을 적용한다.
-- 후보 스캔과 Thing 생성은 메인 스레드의 WorldComponentTick에서 여러 틱에 나눈다. 백그라운드 Task는 DefName/float/int 복사 데이터만 받으며 System.Random만 사용한다. DefDatabase, ThingDef, Rand, ThingMaker, Verse 및 Unity API는 백그라운드 작업에서 호출하지 않는다.
+- 후보 스캔량/틱과 상품 Def 생성량/틱은 고급 Mod Options 숫자 설정을 사용한다. 기본 후보 조사량은 160 Def/틱, 실제 상품 생성량은 1 Def/틱이다. 재고 준비 실패 재시도 간격, 가치 초과 허용률, 무가치 품목 수량 범위, 가격 가중치 및 수량 변동률도 고급 설정에서 조정한다. 후보 스캔과 Thing 생성은 메인 스레드의 WorldComponentTick에서 여러 틱에 나눈다. 백그라운드 Task는 DefName/float/int 복사 데이터만 받으며 System.Random만 사용한다. DefDatabase, ThingDef, Rand, ThingMaker, Verse 및 Unity API는 백그라운드 작업에서 호출하지 않는다.
 - StockGeneratorUtility, PostGeneratedForTrader, ThingOwner 생성/이동은 메인 스레드에서만 실행한다. 준비된 캐시는 WorldComponent의 저장 가능한 ThingOwner에 보관한다.
 - 상품 계획은 남은 추정 가치 예산으로 생성 가능한 Def만 선택하고, 단가가 예산보다 높은 항목을 필수 1개로 넣지 않는다. 가치가 있는 스택형 상품에는 ThingDef별 수량/스택 상한을 적용하지 않는다. 수량은 남은 가치 예산으로 결정하며 전체 500스택 및 목표 가치 110% 상한을 유지한다. 비스택 품목은 기존 설정 상한을 따르고, 가치가 없는 스택형 품목은 별도 5~30개 범위를 사용한다. 재고 준비 실패 보고서는 계획 수, 건너뛴 항목, 생성 스택, 목표/실제 가치 및 저가 후보를 기록한다.
 - 상인 호출은 캐시가 준비된 경우에만 실행하며, 호출 경로에서 Root 스캔이나 상품 생성·가격 계획·Task 대기를 수행하지 않는다. 준비 중 호출은 타일별 대기 요청으로 등록하고 즉시 반환한다. WorldComponentTick이 캐시 준비를 완료하면 요청을 한 번만 자동 실행하며, 부분 인계/자동 호출 실패 로그를 남긴다.

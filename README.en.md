@@ -19,7 +19,7 @@ A RimWorld 1.7 mod for controlling trader trade eligibility and generated stock.
 
 ## Mod Settings layout
 
-The Mod Settings main window separates trader groups and trade/stock options into two columns, with diagnostics in a dedicated section below.
+The Mod Settings main window separates trader groups and trade/stock options into two columns, with diagnostics in a dedicated section below. Open **Advanced Numeric Settings** in the trade/stock panel to adjust the valued item-Def range, global stock-stack cap, candidate scan and generation throughput per tick, preparation retry delay, market-value overshoot allowance, valueless-item counts, price weighting, quantity variation, and other-trader cleanup interval.
 
 ## How to use
 

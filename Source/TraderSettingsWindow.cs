@@ -227,7 +227,7 @@ namespace Lilly.TraderTradeControl
             Rect valuelessRect = new Rect(inner.xMax - fieldWidth, y, fieldWidth, 26f);
             int oldValueless = settings.maxValuelessStockDefs;
             Widgets.TextFieldNumeric<int>(valuelessRect, ref settings.maxValuelessStockDefs,
-                ref valuelessStockBuffer, 0f, 20f);
+                ref valuelessStockBuffer, 0f, 500f);
             settings.NormalizeNumericSettings();
             if (settings.maxValuelessStockDefs != oldValueless)
             {
@@ -266,6 +266,15 @@ namespace Lilly.TraderTradeControl
                 stockCache?.RequestRefreshForCurrentMap();
             TooltipHandler.TipRegion(refreshRect,
                 "현재 플레이어 정착지의 상품 재고 캐시를 폐기하고 새 목표 가치로 다시 준비합니다.");
+
+            Rect advancedRect = new Rect(refreshRect.xMax + 8f, y, 124f, 25f);
+            if (Widgets.ButtonText(advancedRect, "고급 숫자 설정"))
+            {
+                TraderActionLog.RecordButton("고급 숫자 설정");
+                Find.WindowStack.Add(new TraderAdvancedSettingsWindow(settings));
+            }
+            TooltipHandler.TipRegion(advancedRect,
+                "상품 종류, 전체 스택, 틱당 후보 조사량과 생성량, 시장가치 여유, 무가치 상품 수량, 가중치 및 정리 주기를 조정합니다.");
         }
 
         private static void DrawDiagnosticsPanel(Rect rect)

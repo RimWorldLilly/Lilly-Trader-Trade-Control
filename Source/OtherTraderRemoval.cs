@@ -98,7 +98,6 @@ namespace Lilly.TraderTradeControl
 
     public sealed class OtherTraderCleanupWorldComponent : WorldComponent
     {
-        private const int CleanupIntervalTicks = 2500;
         private int nextCleanupTick;
         private readonly List<KeyValuePair<ITrader, object>> pendingCandidates =
             new List<KeyValuePair<ITrader, object>>();
@@ -130,8 +129,19 @@ namespace Lilly.TraderTradeControl
             if (currentTick < nextCleanupTick)
                 return;
 
-            nextCleanupTick = currentTick + CleanupIntervalTicks;
+            settings.NormalizeNumericSettings();
+            nextCleanupTick = currentTick + settings.otherTraderCleanupIntervalTicks;
             CleanupNow();
+        }
+
+        public void NotifySettingsChanged()
+        {
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null)
+                return;
+            settings.NormalizeNumericSettings();
+            int currentTick = Find.TickManager?.TicksGame ?? 0;
+            nextCleanupTick = currentTick + settings.otherTraderCleanupIntervalTicks;
         }
 
         public void QueueCandidate(ITrader trader, object entity)
