@@ -165,7 +165,7 @@ namespace Lilly.TraderTradeControl
                     + "; SellGoods=" + generatedSellGoods.Count
                     + "; Silver=" + generatedSilver
                     + "; SilverRange=" + (settings?.lillyTraderSilverMin ?? 2000)
-                    + "~" + (settings?.lillyTraderSilverMax ?? 4000));
+                    + "~" + (settings?.lillyTraderSilverMax ?? 4000);
                 TraderActionLog.WriteReport("내 상인 호출", successMessage);
                 MyLog.Success(successMessage);
                 return true;

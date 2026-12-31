@@ -418,3 +418,5 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [ ] 로그 폴더 열기 버튼이 파일 탐색기에서 Config/LillyTraderTradeControl을 여는지 확인.
 
 상품 계획은 ThingDef.BaseMarketValue를 기준으로 사전 예산을 배분하지만, 실제 Thing.MarketValue는 Stuff/품질/컴포넌트 등 생성 결과에 따라 달라질 수 있다. 따라서 최종 목표 가치와 실제 재고는 별도로 기록하며 인게임 검증이 필요.
+
+- [빌드 이력] 구현 커밋 #69의 첫 CI에서 LillyTraderCaller.cs(168,69) CS1003이 발생했고, 성공 메시지 문자열의 불필요한 닫는 괄호를 후속 커밋 #70에서 수정. 재빌드 결과는 해당 CI를 기준으로 기록한다.
