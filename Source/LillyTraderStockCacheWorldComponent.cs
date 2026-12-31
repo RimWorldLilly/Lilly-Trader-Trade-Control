@@ -20,8 +20,6 @@ namespace Lilly.TraderTradeControl
         private const int CandidateDefsPerTick = 160;
         private const int MinValuedDefCount = 25;
         private const int MaxValuedDefCount = 40;
-        internal const int MaxStackableUnitsPerDef = 1500;
-        internal const int MaxThingStacksPerDef = 8;
         internal const int MaxGeneratedThingStacks = 500;
         private const int RetryDelayTicks = 2500;
         internal const double MaximumOvershootRatio = 1.10d;
@@ -706,21 +704,14 @@ namespace Lilly.TraderTradeControl
                 if (affordableUnits <= 0)
                     continue;
 
-                int maxUnitsForDef = candidate.StackLimit <= 1
-                    ? nonStackLimit
-                    : (int)Math.Min(
-                        MaxStackableUnitsPerDef,
-                        (long)candidate.StackLimit * MaxThingStacksPerDef);
-                if (maxUnitsForDef <= 0)
-                    continue;
-
                 int remainingDefSlots = Math.Max(1, desiredCount - plan.Entries.Count);
                 double perDefBudget = remainingBudget / remainingDefSlots;
                 double variation = 0.85d + random.NextDouble() * 0.30d;
                 double requestedUnits = Math.Floor(perDefBudget * variation / unitValue);
-                int count = (int)Math.Min(
-                    maxUnitsForDef,
-                    Math.Min(affordableUnits, Math.Max(1d, requestedUnits)));
+                double requestedCount = Math.Min(affordableUnits, Math.Max(1d, requestedUnits));
+                if (candidate.StackLimit <= 1)
+                    requestedCount = Math.Min(nonStackLimit, requestedCount);
+                int count = (int)requestedCount;
                 if (count <= 0)
                     continue;
 
@@ -747,8 +738,7 @@ namespace Lilly.TraderTradeControl
 
                     int count = candidate.StackLimit <= 1
                         ? Math.Min(nonStackLimit, Math.Max(1, Math.Min(3, nonStackLimit)))
-                        : Math.Min(random.Next(5, 31),
-                            (int)Math.Min(30L, (long)candidate.StackLimit * MaxThingStacksPerDef));
+                        : random.Next(5, 31);
                     if (count <= 0)
                         continue;
 
@@ -850,13 +840,18 @@ namespace Lilly.TraderTradeControl
                 }
 
                 int acceptedThingCount = 0;
-                foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, entry.Count, null))
+                int remainingStackCapacity = MaxGeneratedThingStacks - generatedStackCount;
+                long maxUnitsForRemainingStacks = (long)Math.Max(1, def.stackLimit) * remainingStackCapacity;
+                int requestedCount = (int)Math.Min((long)entry.Count, maxUnitsForRemainingStacks);
+                foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, requestedCount, null))
                 {
                     if (thing == null)
                         continue;
                     thing.PostGeneratedForTrader(traderKind, new PlanetTile(scanTileId), null);
                     if (TryStoreGeneratedThing(thing, entry.DefName))
                         acceptedThingCount++;
+                    if (generatedStackCount >= MaxGeneratedThingStacks)
+                        break;
                 }
 
                 if (acceptedThingCount > 0)

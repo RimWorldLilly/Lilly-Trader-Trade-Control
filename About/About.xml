@@ -31,7 +31,7 @@ RimWorld 1.7의 상인 거래 품목과 재고 생성을 제어합니다. 내 �
 사용 방법:
 Options > Mod Settings > Lilly Trader Trade Control에서 내 상인 이름, 상인 유형, 은화 최소/최대, 상품 재고 가치 최소/최대 및 가치 없는 상품 종류 상한을 설정하세요. 진단 영역의 로그 폴더 열기 버튼으로 ButtonActions.log가 저장된 Config/LillyTraderTradeControl 폴더를 열 수 있습니다. 거래 품목 관리에서 상인 판매를 허용한 상품만 전용 상인 재고 후보가 됩니다. 상품 재고 준비 상태를 확인하고 준비 완료 후 내 상인 호출을 누르세요. 작동 중인 통신 단말기와 궤도 무역 비콘이 필요합니다. 재고 다시 준비 버튼은 캐시를 폐기하고 새 재고를 준비합니다.
 
-상품 가치는 실제 생성된 Thing의 시장 가치와 스택 수량으로 계산하며 은화는 포함하지 않습니다. 가치가 없는 상품은 가치 합계에서 제외합니다. 목표 가치에 도달하지 못하면 실제 가치와 부족분을 진단 로그에 기록합니다. 재고 후보 스캔과 실제 Thing 생성은 틱마다 나누어 처리합니다.
+상품 가치는 실제 생성된 Thing의 시장 가치와 스택 수량으로 계산하며 은화는 포함하지 않습니다. 가치가 없는 상품은 가치 합계에서 제외합니다. 가치가 있는 스택형 상품에는 품목별 고정 수량 상한을 두지 않으며, 전체 재고는 최대 500스택으로 제한합니다. 목표 가치에 도달하지 못하면 실제 가치와 부족분을 진단 로그에 기록합니다. 재고 후보 스캔과 실제 Thing 생성은 틱마다 나누어 처리합니다.
 
 기타 상인 제거는 내 상인과 방문객/캐러밴/궤도/정착지 유형을 제외한 미분류 ITrader 객체를 가능한 엔티티 수명주기에 따라 월드에서 제거합니다. 상인 점검 로그는 각 상인의 분류, TraderKindDef 출처 모드 및 제거 가능 여부를 표시합니다. 모든 TradeShip은 출처 모드와 관계없이 궤도 상인으로 분류되므로 기타 상인 제거 대상이 아닙니다.
 
@@ -43,7 +43,7 @@ Controls trader trade items and generated stock in RimWorld 1.7. The default own
 
 Use Options > Mod Settings > Lilly Trader Trade Control to configure the own-trader name, trader groups, Silver minimum/maximum, merchandise market-value minimum/maximum, and the maximum number of distinct valueless merchandise Defs. Use Open Log Folder in the diagnostics section to open Config/LillyTraderTradeControl, which contains ButtonActions.log. Only items enabled in Trader Sells in Manage Trade Items are candidates for the dedicated trader. Check the stock preparation status and summon after preparation is complete. An active comms console and orbital trade beacon are required. Regenerate Stock discards and rebuilds the cache.
 
-Merchandise value is calculated from the actual generated Thing market value multiplied by stack count. Silver is excluded, and zero-value items do not contribute to the total. The merchandise plan selects up to 25–40 valued Defs only when each fits the remaining estimated value budget and reduces the count when the target is small. If the target cannot be reached, the actual value and shortfall are logged. Candidate scanning and Thing creation are spread over game ticks.
+Merchandise value is calculated from the actual generated Thing market value multiplied by stack count. Silver is excluded, and zero-value items do not contribute to the total. Value-priced stackable merchandise has no fixed per-item quantity cap; the global stock limit remains 500 stacks. The merchandise plan selects up to 25–40 valued Defs only when each fits the remaining estimated value budget and reduces the count when the target is small. If the target cannot be reached, the actual value and shortfall are logged. Candidate scanning and Thing creation are spread over game ticks.
 
 Remove Other Traders removes unclassified ITrader entities using their WorldObject, PassingShip, or Thing lifecycle while preserving the own trader and visitor, caravan, orbital, and settlement groups. Diagnostics report trader classification, TraderKindDef source mod, and removal eligibility. All TradeShips are classified as orbital traders regardless of source mod and are not removed by Remove Other Traders.
 
@@ -52,5 +52,5 @@ License: GNU General Public License v3.0 only (GPL-3.0-only). Copyright (C) 2026
 
 More details and source code:
 https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control</description>
-  <modVersion>1.2.73</modVersion>
+  <modVersion>1.3.77</modVersion>
 </ModMetaData>

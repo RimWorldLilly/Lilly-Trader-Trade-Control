@@ -5,7 +5,7 @@
 | 항목 | 값 |
 |---|---|
 | 계획 상태 | [~] 초기 구성 및 1차 구현 |
-| 최종 갱신일 | 2026-12-30 |
+| 최종 갱신일 | 2026-12-31 |
 | 모드 이름 | Lilly Trader Trade Control |
 | GitHub 저장소 | https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control |
 | PackageId | Lilly.TraderTradeControl |
@@ -359,7 +359,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - 생성 DLL 자동 커밋: 64070897b69dc8dbee0991845d6634163d888801
 - RimWorld 1.7 게임 내 프레임 지연, 상품 생성 결과, 캐시 세이브/로드 및 실제 거래창 표시 검증은 아직 수행하지 않음.
 
-- [x] ThingDef별 최대 8스택 및 전체 재고 최대 500스택 생성 상한으로 틱당 생성량을 제한한다.
+- [x] 스택형 품목의 ThingDef별 수량/스택 상한은 두지 않고 전체 재고 최대 500스택 상한으로 틱당 생성량을 제한한다.
 - [x] 기존 판매 거부 목록을 스캔 시작 시 HashSet으로 복사해 후보 필터링 비용을 줄인다.
 - [x] 캐시 인계가 부분 실패하면 잔여 캐시를 폐기하고 재생성해 부분 재고를 다음 호출에 재사용하지 않는다.
 
@@ -426,3 +426,10 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [빌드 완료] main commit #71의 Windows/.NET 10 Release 빌드 성공, 자동 DLL 커밋 #72: `e88a2e76d2e2740e1691d251a5e4a8d0e3fbeaf9`. CI run: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52932810382
 - [메타데이터] 현재 main 누적 커밋 72개에서 이 동기화 커밋이 #73이므로 About.xml modVersion을 1.2.73으로 설정.
 - [인게임 검증 대기] actual TradeShip Silver total, merchandise presence in Trade window, and Open Log Folder shell behavior were not verified in the game runtime.
+
+
+## 2026-12-31 스택형 품목별 수량 상한 제거
+- [x] 가치 기반 상품 계획에서 ThingDef별 최대 1,500개 및 최대 8스택 제한 제거.
+- [x] 전체 재고 최대 500스택 제한은 유지하고, 남은 전체 스택 용량을 기준으로 StockGenerator 요청 수량을 제한해 초과 Thing의 대량 생성/폐기를 방지.
+- [x] 비스택 품목의 기존 ThingDef별 설정 상한, 가치 없는 스택형 품목의 별도 5~30개 수량 범위, 총 시장 가치 목표 및 110% 상한 유지.
+- [ ] 실제 인게임에서 저가 스택형 품목이 1,500개를 초과해 생성되는지, 전체 500스택 및 가치 목표 제한이 계속 적용되는지 확인.

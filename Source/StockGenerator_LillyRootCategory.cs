@@ -116,7 +116,10 @@ namespace Lilly.TraderTradeControl
                 List<Thing> accepted = new List<Thing>();
                 try
                 {
-                    foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, entry.Count, faction))
+                    int remainingStackCapacity = LillyTraderStockCacheWorldComponent.MaxGeneratedThingStacks - generatedStackCount;
+                    long maxUnitsForRemainingStacks = (long)Math.Max(1, def.stackLimit) * remainingStackCapacity;
+                    int requestedCount = (int)Math.Min((long)entry.Count, maxUnitsForRemainingStacks);
+                    foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, requestedCount, faction))
                     {
                         if (thing == null || thing.Destroyed || thing.stackCount <= 0)
                             continue;
@@ -124,7 +127,7 @@ namespace Lilly.TraderTradeControl
                         if (generatedStackCount >= LillyTraderStockCacheWorldComponent.MaxGeneratedThingStacks)
                         {
                             thing.Destroy(DestroyMode.Vanish);
-                            continue;
+                            break;
                         }
 
                         if (!TryAcceptFallbackThing(
@@ -141,6 +144,8 @@ namespace Lilly.TraderTradeControl
 
                         generatedStackCount++;
                         accepted.Add(thing);
+                        if (generatedStackCount >= LillyTraderStockCacheWorldComponent.MaxGeneratedThingStacks)
+                            break;
                     }
                 }
                 catch (Exception exception)
