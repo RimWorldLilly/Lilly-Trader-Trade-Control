@@ -422,3 +422,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [빌드 이력] 구현 커밋 #69의 첫 CI에서 LillyTraderCaller.cs(168,69) CS1003이 발생했고, 성공 메시지 문자열의 불필요한 닫는 괄호를 후속 커밋 #70에서 수정. 재빌드 결과는 해당 CI를 기준으로 기록한다.
 
 - [빌드 이력] 커밋 #70 CI에서 TraderActionLog.cs의 MessageTypeDefOf 네임스페이스 누락을 확인했고, 커밋 #71에서 RimWorld using을 추가.
+
+- [빌드 완료] main commit #71의 Windows/.NET 10 Release 빌드 성공, 자동 DLL 커밋 #72: `e88a2e76d2e2740e1691d251a5e4a8d0e3fbeaf9`. CI run: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52932810382
+- [메타데이터] 현재 main 누적 커밋 72개에서 이 동기화 커밋이 #73이므로 About.xml modVersion을 1.2.73으로 설정.
+- [인게임 검증 대기] actual TradeShip Silver total, merchandise presence in Trade window, and Open Log Folder shell behavior were not verified in the game runtime.
