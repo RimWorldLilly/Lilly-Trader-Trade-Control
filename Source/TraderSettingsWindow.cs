@@ -286,13 +286,16 @@ namespace Lilly.TraderTradeControl
                     topButtonWidth, 27f), "비스택 재고 점검"))
                 TraderDiagnostics.InspectNonStackableStock();
 
-            float bottomWidth = (inner.width - gap) * 0.5f;
+            float bottomWidth = (inner.width - gap * 2f) / 3f;
             float secondY = firstY + 29f;
             if (Widgets.ButtonText(new Rect(inner.x, secondY, bottomWidth, 27f), "재고 상한 적용"))
                 TraderDiagnostics.EnforceNonStackableStockLimits();
             if (Widgets.ButtonText(new Rect(inner.x + bottomWidth + gap, secondY,
                     bottomWidth, 27f), "현재 거래창 점검"))
                 TraderDiagnostics.InspectCurrentTradeSession();
+            if (Widgets.ButtonText(new Rect(inner.x + (bottomWidth + gap) * 2f, secondY,
+                    bottomWidth, 27f), "로그 폴더 열기"))
+                TraderActionLog.OpenLogFolder();
         }
 
         private static bool DrawToggle(Rect rect, string label, ref bool value)

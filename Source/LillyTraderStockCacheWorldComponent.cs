@@ -55,6 +55,9 @@ namespace Lilly.TraderTradeControl
         private double generatedMarketValue;
         private int generatedDefCount;
         private int generatedStackCount;
+        private int plannedDefCount;
+        private int skippedPlanEntryCount;
+        private string cheapestCandidateSummary = "Not scanned.";
         private int retryAtTick;
         private string statusText = "상품 재고 준비 대기 중";
         private string lastTransferReport = "No stock has been transferred.";
@@ -88,6 +91,7 @@ namespace Lilly.TraderTradeControl
         {
             public string DefName;
             public int Count;
+            public float EstimatedUnitValue;
             public bool CandidateWasValueless;
         }
 
@@ -479,6 +483,9 @@ namespace Lilly.TraderTradeControl
             scannedDefCount = 0;
             eligibleValuedDefCount = 0;
             eligibleValuelessDefCount = 0;
+            plannedDefCount = 0;
+            skippedPlanEntryCount = 0;
+            cheapestCandidateSummary = "No valued candidates.";
             candidateEnumerator = ThingCategoryDefOf.Root.DescendantThingDefs.GetEnumerator();
             statusText = "판매 가능 상품 후보 조사 중...";
         }
@@ -550,6 +557,15 @@ namespace Lilly.TraderTradeControl
             candidateEnumerator?.Dispose();
             candidateEnumerator = null;
 
+            cheapestCandidateSummary = string.Join(", ", candidateSnapshots
+                .Where(candidate => candidate.BaseMarketValue > 0f)
+                .OrderBy(candidate => candidate.BaseMarketValue)
+                .Take(12)
+                .Select(candidate => candidate.DefName + "@"
+                    + candidate.BaseMarketValue.ToString("F1", CultureInfo.InvariantCulture)));
+            if (string.IsNullOrEmpty(cheapestCandidateSummary))
+                cheapestCandidateSummary = "No positive-value candidates.";
+
             List<CandidateSnapshot> copiedCandidates = candidateSnapshots
                 .Select(candidate => new CandidateSnapshot
                 {
@@ -609,6 +625,8 @@ namespace Lilly.TraderTradeControl
                 generatedMarketValue = 0d;
                 generatedDefCount = 0;
                 generatedStackCount = 0;
+                plannedDefCount = plan.Entries.Count;
+                skippedPlanEntryCount = 0;
                 actualValuelessDefNames = new HashSet<string>(StringComparer.Ordinal);
                 planEntries = plan.Entries;
                 planIndex = 0;
@@ -621,7 +639,9 @@ namespace Lilly.TraderTradeControl
                     + "; PlannedDefs=" + planEntries.Count
                     + "; PlannedValuelessDefs=" + planEntries.Count(entry => entry.CandidateWasValueless)
                     + "; Plan=" + string.Join(", ", planEntries.Select(entry =>
-                        entry.DefName + " x" + entry.Count).Take(45)));
+                        entry.DefName + " x" + entry.Count
+                            + (entry.CandidateWasValueless ? " (valueless)" :
+                                " @" + entry.EstimatedUnitValue.ToString("F1", CultureInfo.InvariantCulture))).Take(45)));
                 statusText = "상품 생성 중... 0 / " + planEntries.Count;
             }
             catch (Exception exception)
@@ -655,34 +675,63 @@ namespace Lilly.TraderTradeControl
                 EligibleValuelessDefs = valueless.Count
             };
 
-            int desiredCount = valued.Count == 0
-                ? 0
-                : Math.Min(valued.Count, random.Next(MinValuedDefCount, MaxValuedDefCount + 1));
-            List<CandidateSnapshot> selected =
-                SelectWeightedWithoutReplacement(valued, desiredCount, random);
             int nonStackLimit = Math.Max(0, settings.MaxNonStackablePerDef);
-            double perDefBudget = selected.Count > 0 ? target / (double)selected.Count : 0d;
+            List<CandidateSnapshot> availableValued = valued
+                .Where(candidate =>
+                    candidate.BaseMarketValue <= target
+                    && (candidate.StackLimit > 1 || nonStackLimit > 0))
+                .ToList();
 
-            foreach (CandidateSnapshot candidate in selected)
+            int desiredCount = availableValued.Count == 0
+                ? 0
+                : Math.Min(availableValued.Count,
+                    random.Next(MinValuedDefCount, MaxValuedDefCount + 1));
+            double remainingBudget = target;
+
+            while (plan.Entries.Count < desiredCount && availableValued.Count > 0)
             {
-                if (candidate.StackLimit <= 1 && nonStackLimit <= 0)
+                List<CandidateSnapshot> affordable = availableValued
+                    .Where(candidate => candidate.BaseMarketValue <= remainingBudget)
+                    .ToList();
+                if (affordable.Count == 0)
+                    break;
+
+                CandidateSnapshot candidate =
+                    SelectWeightedWithoutReplacement(affordable, 1, random)[0];
+                availableValued.Remove(candidate);
+
+                double unitValue = Math.Max(0.01d, candidate.BaseMarketValue);
+                int affordableUnits = (int)Math.Min(
+                    int.MaxValue, Math.Floor(remainingBudget / unitValue));
+                if (affordableUnits <= 0)
                     continue;
 
-                double variation = 0.80d + random.NextDouble() * 0.40d;
-                double estimatedUnits = perDefBudget / Math.Max(0.01d, candidate.BaseMarketValue);
-                int count = Math.Max(1, (int)Math.Round(estimatedUnits * variation));
-                int maxUnitsForDef = (int)Math.Min(
-                    MaxStackableUnitsPerDef, (long)candidate.StackLimit * MaxThingStacksPerDef);
-                count = candidate.StackLimit <= 1
-                    ? Math.Min(count, nonStackLimit)
-                    : Math.Min(count, maxUnitsForDef);
+                int maxUnitsForDef = candidate.StackLimit <= 1
+                    ? nonStackLimit
+                    : (int)Math.Min(
+                        MaxStackableUnitsPerDef,
+                        (long)candidate.StackLimit * MaxThingStacksPerDef);
+                if (maxUnitsForDef <= 0)
+                    continue;
+
+                int remainingDefSlots = Math.Max(1, desiredCount - plan.Entries.Count);
+                double perDefBudget = remainingBudget / remainingDefSlots;
+                double variation = 0.85d + random.NextDouble() * 0.30d;
+                double requestedUnits = Math.Floor(perDefBudget * variation / unitValue);
+                int count = (int)Math.Min(
+                    maxUnitsForDef,
+                    Math.Min(affordableUnits, Math.Max(1d, requestedUnits)));
+                if (count <= 0)
+                    continue;
 
                 plan.Entries.Add(new StockPlanEntry
                 {
                     DefName = candidate.DefName,
                     Count = count,
+                    EstimatedUnitValue = candidate.BaseMarketValue,
                     CandidateWasValueless = false
                 });
+                remainingBudget = Math.Max(0d, remainingBudget - unitValue * count);
             }
 
             int valuelessLimit = Math.Max(0, settings.MaxValuelessDefs);
@@ -700,10 +749,14 @@ namespace Lilly.TraderTradeControl
                         ? Math.Min(nonStackLimit, Math.Max(1, Math.Min(3, nonStackLimit)))
                         : Math.Min(random.Next(5, 31),
                             (int)Math.Min(30L, (long)candidate.StackLimit * MaxThingStacksPerDef));
+                    if (count <= 0)
+                        continue;
+
                     plan.Entries.Add(new StockPlanEntry
                     {
                         DefName = candidate.DefName,
                         Count = count,
+                        EstimatedUnitValue = 0f,
                         CandidateWasValueless = true
                     });
                 }
@@ -724,7 +777,7 @@ namespace Lilly.TraderTradeControl
                 for (int i = 0; i < remaining.Count; i++)
                 {
                     double value = Math.Max(1d, Math.Min(1000000d, remaining[i].BaseMarketValue));
-                    totalWeight += Math.Pow(value, 0.35d);
+                    totalWeight += 1d / Math.Pow(value, 0.35d);
                 }
 
                 double roll = random.NextDouble() * totalWeight;
@@ -732,7 +785,7 @@ namespace Lilly.TraderTradeControl
                 for (int i = 0; i < remaining.Count; i++)
                 {
                     double value = Math.Max(1d, Math.Min(1000000d, remaining[i].BaseMarketValue));
-                    roll -= Math.Pow(value, 0.35d);
+                    roll -= 1d / Math.Pow(value, 0.35d);
                     if (roll <= 0d)
                     {
                         chosenIndex = i;
@@ -775,7 +828,13 @@ namespace Lilly.TraderTradeControl
             {
                 ThingDef def = DefDatabase<ThingDef>.GetNamedSilentFail(entry.DefName);
                 if (def == null || !def.tradeability.TraderCanSell())
+                {
+                    skippedPlanEntryCount++;
+                    TraderActionLog.WriteReport("Lilly 상품 재고 항목 건너뜀",
+                        "ThingDef=" + entry.DefName
+                        + "; Reason=" + (def == null ? "Def not found" : "No longer trader-sellable"));
                     return;
+                }
 
                 TraderKindDef traderKind =
                     DefDatabase<TraderKindDef>.GetNamedSilentFail(LillyTraderCaller.TraderKindDefName);
@@ -785,24 +844,38 @@ namespace Lilly.TraderTradeControl
                     return;
                 }
 
-                int countBefore = cachedGoods.Count;
+                int acceptedThingCount = 0;
                 foreach (Thing thing in StockGeneratorUtility.TryMakeForStock(def, entry.Count, null))
                 {
                     if (thing == null)
                         continue;
                     thing.PostGeneratedForTrader(traderKind, new PlanetTile(scanTileId), null);
-                    TryStoreGeneratedThing(thing, entry.DefName);
+                    if (TryStoreGeneratedThing(thing, entry.DefName))
+                        acceptedThingCount++;
                 }
 
-                if (cachedGoods.Count > countBefore)
+                if (acceptedThingCount > 0)
                     generatedDefCount++;
+                else
+                {
+                    skippedPlanEntryCount++;
+                    TraderActionLog.WriteReport("Lilly 상품 재고 항목 생성 결과 0",
+                        "ThingDef=" + entry.DefName
+                        + "; PlannedCount=" + entry.Count
+                        + "; EstimatedUnitValue=" + entry.EstimatedUnitValue.ToString("F1", CultureInfo.InvariantCulture)
+                        + "; TargetMarketValue=" + targetMarketValue.ToString("F0", CultureInfo.InvariantCulture)
+                        + "; ActualMarketValue=" + generatedMarketValue.ToString("F0", CultureInfo.InvariantCulture));
+                }
                 statusText = "상품 생성 중... " + planIndex + " / " + planEntries.Count
                     + " (" + cachedGoods.Count + "스택)";
             }
             catch (Exception exception)
             {
+                skippedPlanEntryCount++;
                 MyLog.Warning("Could not prepare stock for ThingDef '" + entry.DefName
                     + "': " + exception.GetType().Name + ": " + exception.Message);
+                TraderActionLog.WriteReport("Lilly 상품 재고 항목 예외",
+                    "ThingDef=" + entry.DefName + "; " + exception);
             }
 
             if (generatedStackCount >= MaxGeneratedThingStacks || planIndex >= planEntries.Count)
@@ -927,6 +1000,13 @@ namespace Lilly.TraderTradeControl
                 reason + "; ScannedDefs=" + scannedDefCount
                 + "; EligibleValuedDefs=" + eligibleValuedDefCount
                 + "; EligibleValuelessDefs=" + eligibleValuelessDefCount
+                + "; PlannedDefs=" + plannedDefCount
+                + "; SkippedPlanEntries=" + skippedPlanEntryCount
+                + "; GeneratedDefs=" + generatedDefCount
+                + "; GeneratedStacks=" + generatedStackCount
+                + "; TargetMarketValue=" + targetMarketValue.ToString("F0", CultureInfo.InvariantCulture)
+                + "; ActualMarketValue=" + generatedMarketValue.ToString("F0", CultureInfo.InvariantCulture)
+                + "; CheapestCandidates=" + cheapestCandidateSummary
                 + "; RetryAtTick=" + retryAtTick);
             ResetTransientWork();
         }

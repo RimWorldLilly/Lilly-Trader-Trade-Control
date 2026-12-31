@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using Lilly;
+using UnityEngine;
 using Verse;
 
 namespace Lilly.TraderTradeControl
@@ -16,14 +17,34 @@ namespace Lilly.TraderTradeControl
         private static readonly object Sync = new object();
         private static bool writeFailureReported;
 
-        internal static string LogPath
+        internal static string LogDirectory
         {
             get
             {
                 return Path.Combine(
                     GenFilePaths.ConfigFolderPath,
-                    "LillyTraderTradeControl",
-                    "ButtonActions.log");
+                    "LillyTraderTradeControl");
+            }
+        }
+
+        internal static string LogPath => Path.Combine(LogDirectory, "ButtonActions.log");
+
+        internal static void OpenLogFolder()
+        {
+            RecordButton("로그 폴더 열기", LogDirectory);
+            try
+            {
+                Directory.CreateDirectory(LogDirectory);
+                Application.OpenURL(new Uri(LogDirectory).AbsoluteUri);
+            }
+            catch (Exception exception)
+            {
+                MyLog.Error("Failed to open Lilly Trader Trade Control log folder.");
+                MyLog.Error(exception);
+                Messages.Message(
+                    "로그 폴더를 열 수 없습니다. 경로: " + LogDirectory,
+                    MessageTypeDefOf.RejectInput,
+                    false);
             }
         }
 

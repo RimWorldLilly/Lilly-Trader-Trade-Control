@@ -24,7 +24,7 @@
 
 - 내 상인 이름(기본 Lilly), 방문객, 캐러밴, 궤도, 정착지, 기타 상인 유형별 설정 적용 토글.
 - 이 모드가 정의한 전용 `Lilly_OrbitalTrader`를 모드 옵션 및 개발자 메뉴에서 직접 호출.
-- 전용 상인의 은화 최소/최대 재고를 Mod Settings에서 설정하고 `StockGenerator_SingleDef`에 적용. 최대 입력은 2,147,483,646.
+- 전용 상인의 은화 최소/최대 재고를 Mod Settings에서 설정하고 전용 `StockGenerator_LillySilver`가 직접 생성. 최대 입력은 2,147,483,646이며 바닐라 생성기의 공유 countRange를 변경하지 않음.
 - ThingDef 단위 상인 판매/구매 체크를 한 창의 두 열에서 편집.
 - 모든 품목 구매 가능 옵션.
 - Lilly Framework의 좌측 모드 목록 및 계층형 ThingCategoryDef 카테고리 트리.
@@ -63,7 +63,7 @@
 | REQ-14 | 내 상인 식별 | TraderName 완전 일치(대소문자 무시), 기본값 Lilly, 독립 Own 설정 그룹 | [~] |
 | REQ-15 | 기타 상인 물리 제거 | 미분류 ITrader 중 Own 이름 비일치 대상을 객체 종류별 제거 수명주기로 제거 | [~] |
 | REQ-16 | 모드 전용 상인 호출 | 전용 Lilly_OrbitalTrader Def만 생성하며 Mod Settings와 DebugAction에서 같은 호출 로직 사용 | [~] |
-| REQ-17 | 전용 상인 은화 재고 | Silver StockGenerator_SingleDef가 설정된 최소/최대 수량을 생성하고 IntRange 상한 오버플로우를 피함 | [~] |
+| REQ-17 | 전용 상인 은화 재고 | 전용 StockGenerator_LillySilver가 설정된 최소/최대 수량을 직접 생성하고 스택/단위 수를 보고 | [~] |
 | REQ-18 | 점검 도구 | 상인 분류/출처/제거 사유, 초과 재고 및 현재 거래 세션 양방향 항목 수를 로그로 점검 | [~] |
 | REQ-19 | 동종 상인 다중 생성 | 같은 TraderKindDef의 Lilly 상인을 같은 맵에 여러 인스턴스로 호출 가능 | [~] |
 | REQ-20 | 거래 목록 보존 | 제거 불가 제3자 래퍼의 거래 UI를 억제하지 않고, TradeDeal 구성 중 기존 재고를 변경하지 않음 | [~] |
@@ -170,7 +170,7 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 | TASK-13 | 내 상인 이름 식별(기본 Lilly) 및 별도 설정 그룹 | [~] |
 | TASK-14 | 미분류 기타 ITrader 실제 객체 제거와 주기 재검사 | [~] |
 | TASK-15 | 모드 전용 Lilly_OrbitalTrader Def 및 모드 옵션/개발자 메뉴 호출 | [~] |
-| TASK-16 | 전용 상인의 Silver StockGenerator_SingleDef 추가 및 수량 설정 | [~] |
+| TASK-16 | 전용 상인의 StockGenerator_LillySilver 추가 및 수량 설정 | [~] |
 | TASK-17 | 은화 최소/최대 Mod Settings 및 int 상한 보호 | [~] |
 | TASK-18 | 비스택 재고 최종 단계 상한 및 수동 적용 | [~] |
 | TASK-19 | 상인/재고 진단 로그와 수동 기타 상인 정리 | [~] |
@@ -404,4 +404,17 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [ ] 실제 게임 재시작 후 숫자 필드에 저장값이 표시되는지 확인.
 
 
-최종 메타데이터 동기화: main 누적 커밋 68개, About.xml modVersion 1.2.68. DLL 빌드는 직전 소스 변경 커밋에서 성공했으므로 이 문서/메타데이터 전용 커밋은 CI를 건너뛴다.
+최종 메타데이터 동기화: 2026-12-31 은화·상품 재고 진단 및 로그 폴더 버튼을 추가하기 전 main 누적 커밋 수 68개, About.xml modVersion 1.2.68. 이후 작업은 새 빌드·DLL 자동 커밋·최종 버전 동기화를 별도로 기록한다.
+
+
+## 2026-12-31 은화·상품 재고 생성 및 로그 접근 보강
+
+- [x] 은화 생성에 모드 전용 StockGenerator_LillySilver를 사용해 공유 StockGenerator_SingleDef.countRange 런타임 수정을 제거.
+- [x] 설정에서 선택한 은화 수량을 Silver.stackLimit 이하의 여러 Thing 스택으로 분할하고, 실제 생성 단위/스택과 설정 범위를 기록.
+- [x] 상품 계획에서 단가가 남은 추정 가치 예산보다 높은 Def를 제외하고, 생성 가능한 후보 수만큼만 선택해 전 품목이 생성 후 폐기될 수 있는 기존 경로를 제거.
+- [x] 상품별 생성 결과 0개, ThingDef 누락/거래 불가, 생성 예외와 전체 준비 실패 요약을 ButtonActions.log에 기록.
+- [x] Mod Settings 진단 영역에 로그 폴더 열기 버튼을 추가.
+- [ ] RimWorld 1.7 인게임에서 은화 설정 범위, 실제 TradeShip Silver 합계, 판매 상품 생성 및 거래창 표시를 확인.
+- [ ] 로그 폴더 열기 버튼이 파일 탐색기에서 Config/LillyTraderTradeControl을 여는지 확인.
+
+상품 계획은 ThingDef.BaseMarketValue를 기준으로 사전 예산을 배분하지만, 실제 Thing.MarketValue는 Stuff/품질/컴포넌트 등 생성 결과에 따라 달라질 수 있다. 따라서 최종 목표 가치와 실제 재고는 별도로 기록하며 인게임 검증이 필요.

@@ -8,10 +8,7 @@
     <commonality>0</commonality>
     <tradeCurrency>Silver</tradeCurrency>
     <stockGenerators>
-      <li Class="StockGenerator_SingleDef">
-        <thingDef>Silver</thingDef>
-        <countRange>2000~4000</countRange>
-      </li>
+      <li Class="Lilly.TraderTradeControl.StockGenerator_LillySilver" />
       <li Class="Lilly.TraderTradeControl.StockGenerator_LillyRootCategory">
         <categoryDef>Root</categoryDef>
         <maxTechLevelBuy>Archotech</maxTechLevelBuy>

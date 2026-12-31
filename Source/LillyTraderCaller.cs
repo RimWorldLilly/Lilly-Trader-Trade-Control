@@ -56,15 +56,11 @@ namespace Lilly.TraderTradeControl
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
             settings?.NormalizeNumericSettings();
 
-            StockGenerator_SingleDef silverGenerator = traderKind.stockGenerators
-                .OfType<StockGenerator_SingleDef>()
+            StockGenerator_LillySilver silverGenerator = traderKind.stockGenerators
+                .OfType<StockGenerator_LillySilver>()
                 .FirstOrDefault(generator => generator.HandlesThingDef(ThingDefOf.Silver));
             if (silverGenerator == null)
-                return Fail("Lilly 상인 정의에 은화 StockGenerator_SingleDef가 없습니다.");
-
-            silverGenerator.countRange = new IntRange(
-                settings?.lillyTraderSilverMin ?? 2000,
-                settings?.lillyTraderSilverMax ?? 4000);
+                return Fail("Lilly 상인 정의에 전용 은화 StockGenerator가 없습니다.");
 
             LillyTraderStockCacheWorldComponent stockCache =
                 Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>();
@@ -113,9 +109,9 @@ namespace Lilly.TraderTradeControl
                 List<Thing> generatedSellGoods = generatedGoods
                     .Where(thing => thing.def != ThingDefOf.Silver)
                     .ToList();
-                int generatedSilver = generatedGoods
+                long generatedSilver = generatedGoods
                     .Where(thing => thing.def == ThingDefOf.Silver)
-                    .Sum(thing => thing.stackCount);
+                    .Sum(thing => (long)thing.stackCount);
 
                 int sellGoodsAllowedBySettings = generatedSellGoods.Count(thing =>
                     TradeFilterManager.CanTraderSell(newShip, thing.def));
@@ -129,6 +125,9 @@ namespace Lilly.TraderTradeControl
                     + "; SellGoodsAllowedBySettings=" + sellGoodsAllowedBySettings
                     + "; SellGoodsBlockedBySettings=" + (generatedSellGoods.Count - sellGoodsAllowedBySettings)
                     + "; Silver=" + generatedSilver
+                    + "; SilverConfiguredRange=" + (settings?.lillyTraderSilverMin ?? 2000)
+                    + "~" + (settings?.lillyTraderSilverMax ?? 4000)
+                    + "; SilverStacks=" + generatedGoods.Count(thing => thing.def == ThingDefOf.Silver)
                     + "; " + stockCacheReport
                     + "; SellGoodsDefs=" + string.Join(", ", generatedSellGoods
                         .Select(thing => thing.def?.defName)
@@ -164,7 +163,9 @@ namespace Lilly.TraderTradeControl
 
                 string successMessage = "Called mod-owned trader '" + traderName + "' on map " + map.Parent.Label
                     + "; SellGoods=" + generatedSellGoods.Count
-                    + "; Silver=" + generatedSilver;
+                    + "; Silver=" + generatedSilver
+                    + "; SilverRange=" + (settings?.lillyTraderSilverMin ?? 2000)
+                    + "~" + (settings?.lillyTraderSilverMax ?? 4000));
                 TraderActionLog.WriteReport("내 상인 호출", successMessage);
                 MyLog.Success(successMessage);
                 return true;
