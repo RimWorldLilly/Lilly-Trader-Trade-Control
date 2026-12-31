@@ -441,7 +441,8 @@ GTG의 StockGenerator/ThingSetMaker 구조에서 카테고리·거래 태그·�
 - [x] 다음 자동 방문 틱을 WorldComponent 세이브 데이터에 저장하고, 세이브/로드 후 일정 복원 및 설정 변경 시 재예약.
 - [x] 통신 단말기/궤도 무역 비콘이 준비되지 않았거나 기존 Lilly 전용 TradeShip이 머무는 동안 자동 호출을 보류.
 - [x] 전용 TradeShip의 ticksUntilDeparture에 유지 시간을 직접 적용해 타 모드/바닐라 TradeShip에는 영향을 주지 않음.
-- [ ] Windows/.NET SDK 10 CI 빌드 및 RimWorld 1.7 인게임에서 일정 저장/복원, 자동 호출, 유지 시간 출항 동작 검증.
+- [x] Windows/.NET SDK 10 Release CI 빌드 성공 및 DLL 자동 커밋 확인: https://github.com/RimWorldLilly/Lilly-Trader-Trade-Control/actions/runs/52994941995 (DLL commit 47e9998c2cc7d83d0a46a12f7832c59970e04b4e).
+- [ ] RimWorld 1.7 인게임에서 일정 저장/복원, 자동 호출, 유지 시간에 따른 실제 출항 동작 검증.
 
 ## 2026-12-31 하드코딩된 동작 수치 고급 설정화
 - [x] 상품 종류 수, 전체 생성 스택 수, 틱당 후보 조사량/상품 생성량, 재시도 간격을 저장 가능한 ModSettings로 이동.
