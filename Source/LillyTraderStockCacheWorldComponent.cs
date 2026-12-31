@@ -58,6 +58,7 @@ namespace Lilly.TraderTradeControl
         private string lastTransferReport = "No stock has been transferred.";
         private bool summonWhenReady;
         private int queuedSummonTileId = -1;
+        private int nextAutomaticVisitTick = -1;
 
         internal sealed class CandidateSnapshot
         {
@@ -138,6 +139,7 @@ namespace Lilly.TraderTradeControl
             Scribe_Values.Look(ref generatedMarketValue, "generatedMarketValue", 0d);
             Scribe_Values.Look(ref generatedDefCount, "generatedDefCount", 0);
             Scribe_Values.Look(ref generatedStackCount, "generatedStackCount", 0);
+            Scribe_Values.Look(ref nextAutomaticVisitTick, "nextAutomaticVisitTick", -1);
             EnsureOwner();
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -155,7 +157,11 @@ namespace Lilly.TraderTradeControl
         public override void FinalizeInit(bool fromLoad)
         {
             base.FinalizeInit(fromLoad);
-            // WorldComponentTick chooses a home-map tile and starts preparation.
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null || !settings.enableAutomaticTraderVisits)
+                nextAutomaticVisitTick = -1;
+            else if (nextAutomaticVisitTick < 0)
+                ScheduleNextAutomaticVisit(Find.TickManager?.TicksGame ?? 0, settings);
         }
 
         public override void WorldComponentTick()
@@ -166,6 +172,7 @@ namespace Lilly.TraderTradeControl
 
             EnsureOwner();
             CheckSettingsSignature();
+            ProcessAutomaticTraderVisit();
 
             if (requestedTileId < 0 && !cacheReady)
             {
@@ -307,6 +314,89 @@ namespace Lilly.TraderTradeControl
         public void NotifySettingsChanged()
         {
             CheckSettingsSignature(force: true);
+        }
+
+        public void NotifyAutomaticVisitSettingsChanged()
+        {
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null || !settings.enableAutomaticTraderVisits)
+            {
+                nextAutomaticVisitTick = -1;
+                TraderActionLog.WriteReport("Lilly 자동 방문 일정 변경", "AutomaticVisits=false");
+                return;
+            }
+
+            settings.NormalizeNumericSettings();
+            ScheduleNextAutomaticVisit(Find.TickManager?.TicksGame ?? 0, settings);
+            TraderActionLog.WriteReport("Lilly 자동 방문 일정 변경",
+                "AutomaticVisits=true; IntervalDays=" + settings.traderVisitIntervalDays
+                + "; StayDurationDays=" + settings.traderStayDurationDays
+                + "; NextVisitTick=" + nextAutomaticVisitTick);
+        }
+
+        private void ScheduleNextAutomaticVisit(int currentTick, TraderTradeControlSettings settings)
+        {
+            int intervalTicks = settings.traderVisitIntervalDays * GenDate.TicksPerDay;
+            nextAutomaticVisitTick = currentTick + intervalTicks;
+        }
+
+        private void ProcessAutomaticTraderVisit()
+        {
+            TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
+            if (settings == null || !settings.enableAutomaticTraderVisits)
+            {
+                nextAutomaticVisitTick = -1;
+                return;
+            }
+
+            settings.NormalizeNumericSettings();
+            int currentTick = Find.TickManager?.TicksGame ?? -1;
+            if (currentTick < 0)
+                return;
+
+            if (nextAutomaticVisitTick < 0)
+            {
+                ScheduleNextAutomaticVisit(currentTick, settings);
+                return;
+            }
+
+            if (currentTick < nextAutomaticVisitTick)
+                return;
+
+            if (summonWhenReady)
+            {
+                ScheduleNextAutomaticVisit(currentTick, settings);
+                return;
+            }
+
+            Map map = GetDefaultPlayerHomeMap();
+            if (map == null || map.passingShipManager == null)
+                return;
+
+            bool hasActiveLillyShip = map.passingShipManager.passingShips
+                .OfType<TradeShip>()
+                .Any(ship => ship != null && !ship.Departed
+                    && ship.TraderKind?.defName == LillyTraderCaller.TraderKindDefName);
+            if (hasActiveLillyShip)
+            {
+                ScheduleNextAutomaticVisit(currentTick, settings);
+                return;
+            }
+
+            bool hasUsableCommsConsole = map.listerBuildings.allBuildingsColonist
+                .OfType<Building_CommsConsole>()
+                .Any(console => console.CanUseCommsNow);
+            if (!hasUsableCommsConsole || !Building_OrbitalTradeBeacon.AllPowered(map).Any())
+                return;
+
+            ScheduleNextAutomaticVisit(currentTick, settings);
+            bool called = LillyTraderCaller.TryCall(map);
+            TraderActionLog.WriteReport("Lilly 자동 방문",
+                "Attempted=true; Result=" + (called ? "Accepted" : "Failed")
+                + "; Tile=" + map.Tile.tileId
+                + "; IntervalDays=" + settings.traderVisitIntervalDays
+                + "; StayDurationDays=" + settings.traderStayDurationDays
+                + "; NextVisitTick=" + nextAutomaticVisitTick);
         }
 
         public bool TryTransferPreparedStock(TradeShip ship, PlanetTile tile, out string report)

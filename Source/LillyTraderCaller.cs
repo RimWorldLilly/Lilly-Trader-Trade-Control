@@ -121,6 +121,10 @@ namespace Lilly.TraderTradeControl
                     ExitPreparedStockCall();
                 }
 
+                int stayDurationDays = settings?.traderStayDurationDays
+                    ?? TraderTradeControlSettings.DefaultTraderStayDurationDays;
+                newShip.ticksUntilDeparture = stayDurationDays * GenDate.TicksPerDay;
+
                 if (!stockCache.TryTransferPreparedStock(newShip, map.Tile, out string stockCacheReport))
                 {
                     newShip.Depart();
@@ -146,6 +150,8 @@ namespace Lilly.TraderTradeControl
                     + "; SellGoods=" + generatedSellGoods.Count
                     + "; SellGoodsAllowedBySettings=" + sellGoodsAllowedBySettings
                     + "; SellGoodsBlockedBySettings=" + (generatedSellGoods.Count - sellGoodsAllowedBySettings)
+                    + "; StayDurationDays=" + stayDurationDays
+                    + "; TicksUntilDeparture=" + newShip.ticksUntilDeparture
                     + "; Silver=" + generatedSilver
                     + "; SilverConfiguredRange=" + (settings?.lillyTraderSilverMin ?? 2000)
                     + "~" + (settings?.lillyTraderSilverMax ?? 4000)
@@ -185,6 +191,7 @@ namespace Lilly.TraderTradeControl
 
                 string successMessage = "Called mod-owned trader '" + traderName + "' on map " + map.Parent.Label
                     + "; SellGoods=" + generatedSellGoods.Count
+                    + "; StayDurationDays=" + stayDurationDays
                     + "; Silver=" + generatedSilver
                     + "; SilverRange=" + (settings?.lillyTraderSilverMin ?? 2000)
                     + "~" + (settings?.lillyTraderSilverMax ?? 4000);

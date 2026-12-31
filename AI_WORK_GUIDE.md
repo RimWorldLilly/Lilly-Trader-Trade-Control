@@ -21,6 +21,7 @@
 - 상인 종류별 관리 토글: 내 상인, 방문객 Pawn, Caravan, TradeShip(궤도), Settlement, 기타 ITrader.
 - 내 상인은 ModSettings의 `ownTraderName`(기본값 `Lilly`)과 `ITrader.TraderName`의 대소문자 무시 완전 일치로 분류한다. 이 모드 전용 `Lilly_OrbitalTrader` Def는 이름 설정과 별도로 TradeShip의 DefName으로도 Own 그룹임을 판별한다. Pawn은 Visitor로, Settlement는 TraderName/TraderKind 메타데이터 조회 전에 Settlement 그룹으로 먼저 분류한다. 나머지 상인은 이름 기반 Own 판별 후 런타임 유형을 확인한다.
 - 모드 전용 궤도 상인 호출은 `LillyTraderCaller`와 XML `Lilly_OrbitalTrader` TraderKindDef를 사용한다. 바닐라/다른 모드 TraderKindDef를 무작위로 선택하지 않는다. Mod Settings 버튼과 LudeonTK DebugAction은 같은 호출 메서드를 사용한다.
+- 자동 방문은 기본 OFF이며 고급 설정에서 방문 간격(기본 15일)과 유지 시간(기본 2일)을 변경한다. 다음 방문 틱은 WorldComponent에 저장하며, 기존 Lilly 전용 상인이 방문 중이거나 통신 단말기/비콘이 준비되지 않으면 방문을 보류한다. 유지 시간은 생성한 전용 TradeShip의 `ticksUntilDeparture`에만 적용하고 다른 TradeShip에는 적용하지 않는다.
 - 모드 옵션 메인창은 상인 유형 / 거래 및 재고의 2열 패널로 구성하고, 진단 도구는 하단 별도 영역에 둔다.
 - 거래 품목 창은 단일 목록이며 ThingDef마다 상인 판매와 상인 구매를 두 열로 편집한다.
 - 판매/구매는 서로 다른 방향이다. 상인 판매는 trader stock 쪽을 제한하고, 상인 구매는 플레이어 쪽의 판매 가능 목록을 제한한다.
@@ -35,6 +36,7 @@
 - StockGeneratorUtility, PostGeneratedForTrader, ThingOwner 생성/이동은 메인 스레드에서만 실행한다. 준비된 캐시는 WorldComponent의 저장 가능한 ThingOwner에 보관한다.
 - 상품 계획은 남은 추정 가치 예산으로 생성 가능한 Def만 선택하고, 단가가 예산보다 높은 항목을 필수 1개로 넣지 않는다. 가치가 있는 스택형 상품에는 ThingDef별 수량/스택 상한을 적용하지 않는다. 수량은 남은 가치 예산으로 결정하며 전체 500스택 및 목표 가치 110% 상한을 유지한다. 비스택 품목은 기존 설정 상한을 따르고, 가치가 없는 스택형 품목은 별도 5~30개 범위를 사용한다. 재고 준비 실패 보고서는 계획 수, 건너뛴 항목, 생성 스택, 목표/실제 가치 및 저가 후보를 기록한다.
 - 상인 호출은 캐시가 준비된 경우에만 실행하며, 호출 경로에서 Root 스캔이나 상품 생성·가격 계획·Task 대기를 수행하지 않는다. 준비 중 호출은 타일별 대기 요청으로 등록하고 즉시 반환한다. WorldComponentTick이 캐시 준비를 완료하면 요청을 한 번만 자동 실행하며, 부분 인계/자동 호출 실패 로그를 남긴다.
+- 자동 방문 일정은 WorldComponent의 nextAutomaticVisitTick으로 저장한다. 수동 호출은 자동 방문 토글과 독립적으로 계속 사용할 수 있다.
 - trader-side aggregate count는 long으로 누산하고 결과가 음수 또는 int 범위 초과면 int.MaxValue로 포화한다.
 
 ## UI 규칙

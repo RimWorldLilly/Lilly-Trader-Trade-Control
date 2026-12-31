@@ -29,7 +29,7 @@ The Mod Settings main window separates trader groups and trade/stock options int
 4. Enable Remove Other Traders to remove unclassified traders other than the named own trader.
 5. Enter the maximum number of generated non-stackable items. A value of 0 disables non-stackable stock generation.
 6. Use **Call Own Trader** to summon only this mod's dedicated Lilly orbital trader. The same action is available under the developer menu at `Lilly Trader > Call mod-created Lilly trader`.
-7. The target player-home map must have a powered comms console and an active orbital trade beacon. The same dedicated trader kind may be summoned multiple times; each call creates a separate TradeShip.
+7. The target player-home map must have a powered comms console and an active orbital trade beacon. The same dedicated trader kind may be summoned multiple times; each call creates a separate TradeShip. Enable Automatic Trader Visits in Advanced Numeric Settings to configure periodic summons and stay length.
 8. Open **Manage Trade Items** and narrow the item set using the source-mod list and category tree on the left.
 9. Use search and the radio-button view filter to show all items, trader-sell selected/unselected, or trader-buy selected/unselected. Large lists virtualize visible rows, separate the search and radio-filter rows, and a checkbox change in the All Items view does not rebuild the entire tree.
 10. Apply bulk allow/deny operations to the currently visible search, mod, and category results.
@@ -72,6 +72,7 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 - The visible trader name comes from the own-trader-name setting (default `Lilly`). Multiple dedicated ships can be summoned independently.
 - Stock-preparation failure reports include the plan size, skipped entries, generated counts, target/actual value, and the cheapest eligible candidates to distinguish an insufficient target from Thing-generation failures.
 - The target map must be a player-home map with a powered comms console and an active orbital trade beacon.
+- Automatic visits are opt-in in Advanced Numeric Settings (default OFF). The default interval is 15 in-game days and a new Lilly ship stays for 2 in-game days. The next visit tick is saved with the world, manual summoning remains available, and an existing Lilly ship prevents duplicate visits.
 
 ## Trader classification and Remove Other Traders
 

@@ -12,6 +12,7 @@ namespace Lilly.TraderTradeControl
         private string overshootPercentBuffer, minValuelessStackBuffer, maxValuelessStackBuffer;
         private string maxValuelessNonStackBuffer, weightExponentBuffer, weightMaxValueBuffer;
         private string countVariationBuffer, cleanupIntervalBuffer;
+        private string traderVisitIntervalBuffer, traderStayDurationBuffer;
 
         public TraderAdvancedSettingsWindow(TraderTradeControlSettings settings)
         {
@@ -30,6 +31,8 @@ namespace Lilly.TraderTradeControl
             weightMaxValueBuffer = settings.stockPriceWeightMaxMarketValue.ToString();
             countVariationBuffer = settings.stockCountVariationPercent.ToString();
             cleanupIntervalBuffer = settings.otherTraderCleanupIntervalTicks.ToString();
+            traderVisitIntervalBuffer = settings.traderVisitIntervalDays.ToString();
+            traderStayDurationBuffer = settings.traderStayDurationDays.ToString();
             doCloseButton = true;
             doCloseX = true;
             closeOnClickedOutside = true;
@@ -46,11 +49,32 @@ namespace Lilly.TraderTradeControl
 
             bool stockSettingsChanged = false;
             bool cleanupSettingsChanged = false;
-            Rect viewRect = new Rect(0f, 0f, inRect.width - 18f, 560f);
+            bool visitScheduleSettingsChanged = false;
+            bool visitDurationSettingsChanged = false;
+            int previousVisitIntervalDays = settings.traderVisitIntervalDays;
+            Rect viewRect = new Rect(0f, 0f, inRect.width - 18f, 760f);
             Widgets.BeginScrollView(inRect, ref scrollPosition, viewRect);
             float y = 0f;
             float width = viewRect.width;
 
+            DrawSectionHeader(new Rect(0f, y, width, 26f), "상인 방문 일정");
+            y += 30f;
+            Rect autoVisitRect = new Rect(0f, y, width, 27f);
+            bool previousAutoVisit = settings.enableAutomaticTraderVisits;
+            Widgets.CheckboxLabeled(autoVisitRect, "상인 자동 방문 사용", ref settings.enableAutomaticTraderVisits);
+            if (previousAutoVisit != settings.enableAutomaticTraderVisits)
+                visitScheduleSettingsChanged = true;
+            TooltipHandler.TipRegion(autoVisitRect,
+                "켜면 설정한 주기마다 Lilly 전용 상인을 자동으로 호출합니다. 끄면 기존처럼 수동 호출만 사용합니다.");
+            y += 29f;
+            visitScheduleSettingsChanged |= DrawIntegerRow(width, ref y, "상인 방문 주기 (일)",
+                ref settings.traderVisitIntervalDays, ref traderVisitIntervalBuffer, 2, 365,
+                "자동 방문 사이의 게임 내 일수입니다. 현재 상인이 머무는 시간보다 최소 하루 길게 유지됩니다.");
+            visitDurationSettingsChanged |= DrawIntegerRow(width, ref y, "상인 방문 유지 시간 (일)",
+                ref settings.traderStayDurationDays, ref traderStayDurationBuffer, 1, 60,
+                "새로 생성되는 Lilly 전용 TradeShip이 출항하기 전까지 머무는 게임 내 일수입니다. 이미 방문 중인 상인에는 소급 적용되지 않습니다.");
+
+            y += 8f;
             DrawSectionHeader(new Rect(0f, y, width, 26f), "상품 종류 및 생성 처리량");
             y += 30f;
             stockSettingsChanged |= DrawIntegerRow(width, ref y, "가치 있는 상품 최소 종류",
@@ -110,15 +134,20 @@ namespace Lilly.TraderTradeControl
                 "기타 상인 제거 기능이 켜져 있을 때 월드 상인 목록을 다시 검사하는 간격입니다.");
             Widgets.EndScrollView();
 
-            if (stockSettingsChanged || cleanupSettingsChanged)
+            if (stockSettingsChanged || cleanupSettingsChanged
+                || visitScheduleSettingsChanged || visitDurationSettingsChanged)
             {
                 settings.NormalizeForSave();
+                if (settings.traderVisitIntervalDays != previousVisitIntervalDays)
+                    visitScheduleSettingsChanged = true;
                 ResetBuffersToNormalizedValues();
                 TraderTradeControlMod.Instance?.WriteSettings();
                 if (stockSettingsChanged)
                     Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>()?.NotifySettingsChanged();
                 if (cleanupSettingsChanged)
                     Find.World?.GetComponent<OtherTraderCleanupWorldComponent>()?.NotifySettingsChanged();
+                if (visitScheduleSettingsChanged)
+                    Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>()?.NotifyAutomaticVisitSettingsChanged();
             }
         }
 
@@ -160,6 +189,8 @@ namespace Lilly.TraderTradeControl
             weightMaxValueBuffer = settings.stockPriceWeightMaxMarketValue.ToString();
             countVariationBuffer = settings.stockCountVariationPercent.ToString();
             cleanupIntervalBuffer = settings.otherTraderCleanupIntervalTicks.ToString();
+            traderVisitIntervalBuffer = settings.traderVisitIntervalDays.ToString();
+            traderStayDurationBuffer = settings.traderStayDurationDays.ToString();
         }
     }
 }

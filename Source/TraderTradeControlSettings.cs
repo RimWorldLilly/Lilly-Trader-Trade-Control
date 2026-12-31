@@ -40,6 +40,13 @@ namespace Lilly.TraderTradeControl
         public int stockCountVariationPercent = DefaultStockCountVariationPercent;
         public int otherTraderCleanupIntervalTicks = DefaultOtherTraderCleanupIntervalTicks;
 
+        public bool enableAutomaticTraderVisits;
+        public int traderVisitIntervalDays = DefaultTraderVisitIntervalDays;
+        public int traderStayDurationDays = DefaultTraderStayDurationDays;
+
+        public const int DefaultTraderVisitIntervalDays = 15;
+        public const int DefaultTraderStayDurationDays = 2;
+
         public const int DefaultMaxGeneratedStockStacks = 500;
         public const int DefaultMinValuedStockDefs = 25;
         public const int DefaultMaxValuedStockDefs = 40;
@@ -89,6 +96,10 @@ namespace Lilly.TraderTradeControl
             stockCountVariationPercent = System.Math.Max(0, System.Math.Min(50, stockCountVariationPercent));
             otherTraderCleanupIntervalTicks = System.Math.Max(60,
                 System.Math.Min(600000, otherTraderCleanupIntervalTicks));
+
+            traderStayDurationDays = System.Math.Max(1, System.Math.Min(60, traderStayDurationDays));
+            traderVisitIntervalDays = System.Math.Max(traderStayDurationDays + 1,
+                System.Math.Min(365, traderVisitIntervalDays));
         }
 
         public void NormalizeForSave()
@@ -235,6 +246,9 @@ namespace Lilly.TraderTradeControl
             Scribe_Values.Look(ref stockPriceWeightMaxMarketValue, "stockPriceWeightMaxMarketValue", DefaultStockPriceWeightMaxMarketValue);
             Scribe_Values.Look(ref stockCountVariationPercent, "stockCountVariationPercent", DefaultStockCountVariationPercent);
             Scribe_Values.Look(ref otherTraderCleanupIntervalTicks, "otherTraderCleanupIntervalTicks", DefaultOtherTraderCleanupIntervalTicks);
+            Scribe_Values.Look(ref enableAutomaticTraderVisits, "enableAutomaticTraderVisits", false);
+            Scribe_Values.Look(ref traderVisitIntervalDays, "traderVisitIntervalDays", DefaultTraderVisitIntervalDays);
+            Scribe_Values.Look(ref traderStayDurationDays, "traderStayDurationDays", DefaultTraderStayDurationDays);
 
             Scribe_Collections.Look(ref deniedTraderSellDefs, "deniedTraderSellDefs", LookMode.Value);
             Scribe_Collections.Look(ref deniedTraderBuyDefs, "deniedTraderBuyDefs", LookMode.Value);
