@@ -59,6 +59,9 @@ namespace Lilly.TraderTradeControl
         private bool summonWhenReady;
         private int queuedSummonTileId = -1;
         private int nextAutomaticVisitTick = -1;
+        private bool automaticVisitScheduleInitialized;
+        private string lastAutomaticVisitBlockReason;
+        private bool queuedSummonLogActivity = true;
 
         internal sealed class CandidateSnapshot
         {
@@ -140,6 +143,7 @@ namespace Lilly.TraderTradeControl
             Scribe_Values.Look(ref generatedDefCount, "generatedDefCount", 0);
             Scribe_Values.Look(ref generatedStackCount, "generatedStackCount", 0);
             Scribe_Values.Look(ref nextAutomaticVisitTick, "nextAutomaticVisitTick", -1);
+            Scribe_Values.Look(ref automaticVisitScheduleInitialized, "automaticVisitScheduleInitialized", false);
             EnsureOwner();
 
             if (Scribe.mode == LoadSaveMode.PostLoadInit)
@@ -159,9 +163,19 @@ namespace Lilly.TraderTradeControl
             base.FinalizeInit(fromLoad);
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
             if (settings == null || !settings.enableAutomaticTraderVisits)
+            {
                 nextAutomaticVisitTick = -1;
-            else if (nextAutomaticVisitTick < 0)
-                ScheduleNextAutomaticVisit(Find.TickManager?.TicksGame ?? 0, settings);
+                automaticVisitScheduleInitialized = false;
+                lastAutomaticVisitBlockReason = null;
+            }
+            else if (!automaticVisitScheduleInitialized || nextAutomaticVisitTick < 0)
+            {
+                int currentTick = Find.TickManager?.TicksGame ?? 0;
+                nextAutomaticVisitTick = currentTick;
+                automaticVisitScheduleInitialized = true;
+                ReportAutomaticVisitEvent(settings, "첫 자동 방문 즉시 예약",
+                    "NextVisitTick=" + nextAutomaticVisitTick + "; FirstVisitDelay=0");
+            }
         }
 
         public override void WorldComponentTick()
@@ -248,17 +262,19 @@ namespace Lilly.TraderTradeControl
                 statusText = "상품 재고 준비 대기 중";
         }
 
-        public void QueueSummonWhenReady(PlanetTile tile)
+        public void QueueSummonWhenReady(PlanetTile tile, bool logActivity = true)
         {
             requestedTileId = tile.tileId;
             queuedSummonTileId = tile.tileId;
+            queuedSummonLogActivity = logActivity;
             summonWhenReady = true;
             RequestPreparationFor(tile);
 
             statusText = "상품 재고 준비 중입니다. 완료되면 상인을 자동 호출합니다.";
-            TraderActionLog.WriteReport("내 상인 호출 대기",
-                "Queued=true; Tile=" + tile.tileId
-                + "; Status=" + StatusText);
+            if (logActivity)
+                TraderActionLog.WriteReport("내 상인 호출 대기",
+                    "Queued=true; Tile=" + tile.tileId
+                    + "; Status=" + StatusText);
         }
 
         private void ProcessQueuedSummon()
@@ -279,8 +295,10 @@ namespace Lilly.TraderTradeControl
             {
                 summonWhenReady = false;
                 queuedSummonTileId = -1;
-                TraderActionLog.WriteReport("내 상인 자동 호출 취소",
-                    "Queued map is no longer a player-home map. Tile=" + tileId);
+                if (queuedSummonLogActivity)
+                    TraderActionLog.WriteReport("내 상인 자동 호출 취소",
+                        "Queued map is no longer a player-home map. Tile=" + tileId);
+                queuedSummonLogActivity = true;
                 return;
             }
 
@@ -288,13 +306,16 @@ namespace Lilly.TraderTradeControl
                 return;
 
             // Clear before calling so errors cannot trigger duplicate ships every tick.
+            bool logActivity = queuedSummonLogActivity;
             summonWhenReady = false;
             queuedSummonTileId = -1;
-            TraderActionLog.WriteReport("내 상인 자동 호출 시작",
-                "Tile=" + tileId + "; PreparedStacks=" + cachedGoods.Count
-                + "; ActualMarketValue=" + generatedMarketValue.ToString("F0", CultureInfo.InvariantCulture));
+            queuedSummonLogActivity = true;
+            if (logActivity)
+                TraderActionLog.WriteReport("내 상인 자동 호출 시작",
+                    "Tile=" + tileId + "; PreparedStacks=" + cachedGoods.Count
+                    + "; ActualMarketValue=" + generatedMarketValue.ToString("F0", CultureInfo.InvariantCulture));
 
-            LillyTraderCaller.TryCallPreparedStock(map);
+            LillyTraderCaller.TryCallPreparedStock(map, logActivity);
         }
 
         public void RequestRefreshForCurrentMap()
@@ -316,28 +337,83 @@ namespace Lilly.TraderTradeControl
             CheckSettingsSignature(force: true);
         }
 
-        public void NotifyAutomaticVisitSettingsChanged()
+        public void NotifyAutomaticVisitSettingsChanged(bool startImmediately = false)
         {
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
-            if (settings == null || !settings.enableAutomaticTraderVisits)
+            if (settings == null)
+                return;
+
+            if (!settings.enableAutomaticTraderVisits)
             {
+                bool wasEnabled = automaticVisitScheduleInitialized || nextAutomaticVisitTick >= 0;
                 nextAutomaticVisitTick = -1;
-                TraderActionLog.WriteReport("Lilly 자동 방문 일정 변경", "AutomaticVisits=false");
+                automaticVisitScheduleInitialized = false;
+                lastAutomaticVisitBlockReason = null;
+                if (wasEnabled)
+                    ReportAutomaticVisitEvent(settings, "자동 방문 비활성화", "AutomaticVisits=false");
                 return;
             }
 
             settings.NormalizeNumericSettings();
-            ScheduleNextAutomaticVisit(Find.TickManager?.TicksGame ?? 0, settings);
-            TraderActionLog.WriteReport("Lilly 자동 방문 일정 변경",
-                "AutomaticVisits=true; IntervalDays=" + settings.traderVisitIntervalDays
-                + "; StayDurationDays=" + settings.traderStayDurationDays
+            int currentTick = Find.TickManager?.TicksGame ?? 0;
+            lastAutomaticVisitBlockReason = null;
+            if (startImmediately || !automaticVisitScheduleInitialized)
+            {
+                nextAutomaticVisitTick = currentTick;
+                automaticVisitScheduleInitialized = true;
+                ReportAutomaticVisitEvent(settings, "자동 방문 활성화",
+                    "FirstVisit=Immediate; NextVisitTick=" + nextAutomaticVisitTick
+                    + "; IntervalDays=" + settings.traderVisitIntervalDays);
+                return;
+            }
+
+            ScheduleNextAutomaticVisit(currentTick, settings);
+            ReportAutomaticVisitEvent(settings, "자동 방문 간격 변경",
+                "IntervalDays=" + settings.traderVisitIntervalDays
                 + "; NextVisitTick=" + nextAutomaticVisitTick);
+        }
+
+        public void NotifyAutomaticVisitLoggingChanged()
+        {
+            lastAutomaticVisitBlockReason = null;
         }
 
         private void ScheduleNextAutomaticVisit(int currentTick, TraderTradeControlSettings settings)
         {
             int intervalTicks = settings.traderVisitIntervalDays * GenDate.TicksPerDay;
             nextAutomaticVisitTick = currentTick + intervalTicks;
+            automaticVisitScheduleInitialized = true;
+        }
+
+        private void ReportAutomaticVisitEvent(
+            TraderTradeControlSettings settings,
+            string eventName,
+            string details)
+        {
+            if (settings == null || !settings.logAutomaticTraderVisits)
+                return;
+
+            TraderActionLog.WriteReport("Lilly 자동 방문",
+                eventName + "; " + details
+                + "; CurrentTick=" + (Find.TickManager?.TicksGame ?? -1));
+        }
+
+        private void ReportAutomaticVisitBlocked(
+            TraderTradeControlSettings settings,
+            string reason,
+            string details)
+        {
+            if (settings == null || !settings.logAutomaticTraderVisits)
+            {
+                lastAutomaticVisitBlockReason = null;
+                return;
+            }
+
+            if (string.Equals(lastAutomaticVisitBlockReason, reason, StringComparison.Ordinal))
+                return;
+
+            lastAutomaticVisitBlockReason = reason;
+            ReportAutomaticVisitEvent(settings, "자동 방문 보류: " + reason, details);
         }
 
         private void ProcessAutomaticTraderVisit()
@@ -346,6 +422,8 @@ namespace Lilly.TraderTradeControl
             if (settings == null || !settings.enableAutomaticTraderVisits)
             {
                 nextAutomaticVisitTick = -1;
+                automaticVisitScheduleInitialized = false;
+                lastAutomaticVisitBlockReason = null;
                 return;
             }
 
@@ -354,10 +432,14 @@ namespace Lilly.TraderTradeControl
             if (currentTick < 0)
                 return;
 
-            if (nextAutomaticVisitTick < 0)
+            // Migrate worlds saved by versions that scheduled the first visit one
+            // full interval after activation. The new first visit is due immediately.
+            if (!automaticVisitScheduleInitialized || nextAutomaticVisitTick < 0)
             {
-                ScheduleNextAutomaticVisit(currentTick, settings);
-                return;
+                nextAutomaticVisitTick = currentTick;
+                automaticVisitScheduleInitialized = true;
+                ReportAutomaticVisitEvent(settings, "첫 자동 방문 즉시 예약",
+                    "NextVisitTick=" + nextAutomaticVisitTick + "; FirstVisitDelay=0");
             }
 
             if (currentTick < nextAutomaticVisitTick)
@@ -366,12 +448,25 @@ namespace Lilly.TraderTradeControl
             if (summonWhenReady)
             {
                 ScheduleNextAutomaticVisit(currentTick, settings);
+                ReportAutomaticVisitEvent(settings, "기존 호출 요청 대기 중",
+                    "AutomaticVisitSkipped=true; NextVisitTick=" + nextAutomaticVisitTick);
                 return;
             }
 
             Map map = GetDefaultPlayerHomeMap();
-            if (map == null || map.passingShipManager == null)
+            if (map == null)
+            {
+                ReportAutomaticVisitBlocked(settings, "플레이어 정착지 맵 없음",
+                    "No player-home map is currently available.");
                 return;
+            }
+
+            if (map.passingShipManager == null)
+            {
+                ReportAutomaticVisitBlocked(settings, "통과 선박 관리자 없음",
+                    "Tile=" + map.Tile.tileId + "; PassingShipManager=null");
+                return;
+            }
 
             bool hasActiveLillyShip = map.passingShipManager.passingShips
                 .OfType<TradeShip>()
@@ -380,22 +475,42 @@ namespace Lilly.TraderTradeControl
             if (hasActiveLillyShip)
             {
                 ScheduleNextAutomaticVisit(currentTick, settings);
+                lastAutomaticVisitBlockReason = null;
+                ReportAutomaticVisitEvent(settings, "기존 Lilly 상인 방문 중",
+                    "DuplicateVisitSkipped=true; IntervalDays=" + settings.traderVisitIntervalDays
+                    + "; NextVisitTick=" + nextAutomaticVisitTick);
                 return;
             }
 
             bool hasUsableCommsConsole = map.listerBuildings.allBuildingsColonist
                 .OfType<Building_CommsConsole>()
                 .Any(console => console.CanUseCommsNow);
-            if (!hasUsableCommsConsole || !Building_OrbitalTradeBeacon.AllPowered(map).Any())
+            bool hasPoweredOrbitalBeacon = Building_OrbitalTradeBeacon.AllPowered(map).Any();
+            if (!hasUsableCommsConsole || !hasPoweredOrbitalBeacon)
+            {
+                string reason = (!hasUsableCommsConsole && !hasPoweredOrbitalBeacon)
+                    ? "통신 단말기와 궤도 무역 비콘 없음"
+                    : (!hasUsableCommsConsole ? "작동 중인 통신 단말기 없음" : "작동 중인 궤도 무역 비콘 없음");
+                ReportAutomaticVisitBlocked(settings, reason,
+                    "Tile=" + map.Tile.tileId
+                    + "; HasUsableCommsConsole=" + hasUsableCommsConsole
+                    + "; HasPoweredOrbitalBeacon=" + hasPoweredOrbitalBeacon
+                    + "; Visit remains due and will retry when requirements are met.");
                 return;
+            }
 
+            lastAutomaticVisitBlockReason = null;
             ScheduleNextAutomaticVisit(currentTick, settings);
-            bool called = LillyTraderCaller.TryCall(map);
-            TraderActionLog.WriteReport("Lilly 자동 방문",
-                "Attempted=true; Result=" + (called ? "Accepted" : "Failed")
-                + "; Tile=" + map.Tile.tileId
+            ReportAutomaticVisitEvent(settings, "자동 방문 호출 시도",
+                "Tile=" + map.Tile.tileId
                 + "; IntervalDays=" + settings.traderVisitIntervalDays
                 + "; StayDurationDays=" + settings.traderStayDurationDays
+                + "; NextVisitTick=" + nextAutomaticVisitTick);
+
+            bool called = LillyTraderCaller.TryCallAutomatic(map);
+            ReportAutomaticVisitEvent(settings, "자동 방문 호출 결과",
+                "Result=" + (called ? "AcceptedOrQueued" : "Failed")
+                + "; Tile=" + map.Tile.tileId
                 + "; NextVisitTick=" + nextAutomaticVisitTick);
         }
 

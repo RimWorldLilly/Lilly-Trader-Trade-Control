@@ -41,6 +41,7 @@ namespace Lilly.TraderTradeControl
         public int otherTraderCleanupIntervalTicks = DefaultOtherTraderCleanupIntervalTicks;
 
         public bool enableAutomaticTraderVisits;
+        public bool logAutomaticTraderVisits = true;
         public int traderVisitIntervalDays = DefaultTraderVisitIntervalDays;
         public int traderStayDurationDays = DefaultTraderStayDurationDays;
 
@@ -247,6 +248,7 @@ namespace Lilly.TraderTradeControl
             Scribe_Values.Look(ref stockCountVariationPercent, "stockCountVariationPercent", DefaultStockCountVariationPercent);
             Scribe_Values.Look(ref otherTraderCleanupIntervalTicks, "otherTraderCleanupIntervalTicks", DefaultOtherTraderCleanupIntervalTicks);
             Scribe_Values.Look(ref enableAutomaticTraderVisits, "enableAutomaticTraderVisits", false);
+            Scribe_Values.Look(ref logAutomaticTraderVisits, "logAutomaticTraderVisits", true);
             Scribe_Values.Look(ref traderVisitIntervalDays, "traderVisitIntervalDays", DefaultTraderVisitIntervalDays);
             Scribe_Values.Look(ref traderStayDurationDays, "traderStayDurationDays", DefaultTraderStayDurationDays);
 

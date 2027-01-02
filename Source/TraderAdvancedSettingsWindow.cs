@@ -51,6 +51,8 @@ namespace Lilly.TraderTradeControl
             bool cleanupSettingsChanged = false;
             bool visitScheduleSettingsChanged = false;
             bool visitDurationSettingsChanged = false;
+            bool automaticVisitEnabledChanged = false;
+            bool automaticVisitLoggingChanged = false;
             int previousVisitIntervalDays = settings.traderVisitIntervalDays;
             Rect viewRect = new Rect(0f, 0f, inRect.width - 18f, 760f);
             Widgets.BeginScrollView(inRect, ref scrollPosition, viewRect);
@@ -62,14 +64,24 @@ namespace Lilly.TraderTradeControl
             Rect autoVisitRect = new Rect(0f, y, width, 27f);
             bool previousAutoVisit = settings.enableAutomaticTraderVisits;
             Widgets.CheckboxLabeled(autoVisitRect, "상인 자동 방문 사용", ref settings.enableAutomaticTraderVisits);
-            if (previousAutoVisit != settings.enableAutomaticTraderVisits)
+            automaticVisitEnabledChanged = previousAutoVisit != settings.enableAutomaticTraderVisits;
+            if (automaticVisitEnabledChanged)
                 visitScheduleSettingsChanged = true;
             TooltipHandler.TipRegion(autoVisitRect,
-                "켜면 설정한 주기마다 Lilly 전용 상인을 자동으로 호출합니다. 끄면 기존처럼 수동 호출만 사용합니다.");
+                "켜면 Lilly 전용 상인을 즉시 한 번 호출하고, 이후 설정한 방문 주기로 반복합니다. 통신 단말기나 궤도 무역 비콘이 없으면 조건이 충족될 때까지 시도 대기합니다. 끄면 자동 호출을 중지합니다.");
             y += 29f;
+
+            Rect loggingRect = new Rect(0f, y, width, 27f);
+            bool previousVisitLogging = settings.logAutomaticTraderVisits;
+            Widgets.CheckboxLabeled(loggingRect, "자동 방문 진단 로그 기록", ref settings.logAutomaticTraderVisits);
+            automaticVisitLoggingChanged = previousVisitLogging != settings.logAutomaticTraderVisits;
+            TooltipHandler.TipRegion(loggingRect,
+                "자동 방문의 즉시 예약, 호출 결과 및 호출 보류 사유를 ButtonActions.log에 기록합니다. 같은 보류 사유는 반복 기록하지 않습니다. 끄면 자동 방문 진단 기록을 중지합니다.");
+            y += 29f;
+
             visitScheduleSettingsChanged |= DrawIntegerRow(width, ref y, "상인 방문 주기 (일)",
                 ref settings.traderVisitIntervalDays, ref traderVisitIntervalBuffer, 2, 365,
-                "자동 방문 사이의 게임 내 일수입니다. 현재 상인이 머무는 시간보다 최소 하루 길게 유지됩니다.");
+                "첫 자동 방문은 즉시 시도하고, 이후 자동 방문 사이에 적용되는 게임 내 일수입니다. 현재 상인 유지 시간보다 최소 하루 길게 유지됩니다.");
             visitDurationSettingsChanged |= DrawIntegerRow(width, ref y, "상인 방문 유지 시간 (일)",
                 ref settings.traderStayDurationDays, ref traderStayDurationBuffer, 1, 60,
                 "새로 생성되는 Lilly 전용 TradeShip이 출항하기 전까지 머무는 게임 내 일수입니다. 이미 방문 중인 상인에는 소급 적용되지 않습니다.");
@@ -135,7 +147,8 @@ namespace Lilly.TraderTradeControl
             Widgets.EndScrollView();
 
             if (stockSettingsChanged || cleanupSettingsChanged
-                || visitScheduleSettingsChanged || visitDurationSettingsChanged)
+                || visitScheduleSettingsChanged || visitDurationSettingsChanged
+                || automaticVisitLoggingChanged)
             {
                 settings.NormalizeForSave();
                 if (settings.traderVisitIntervalDays != previousVisitIntervalDays)
@@ -147,7 +160,10 @@ namespace Lilly.TraderTradeControl
                 if (cleanupSettingsChanged)
                     Find.World?.GetComponent<OtherTraderCleanupWorldComponent>()?.NotifySettingsChanged();
                 if (visitScheduleSettingsChanged)
-                    Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>()?.NotifyAutomaticVisitSettingsChanged();
+                    Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>()?.NotifyAutomaticVisitSettingsChanged(
+                        startImmediately: automaticVisitEnabledChanged && settings.enableAutomaticTraderVisits);
+                if (automaticVisitLoggingChanged)
+                    Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>()?.NotifyAutomaticVisitLoggingChanged();
             }
         }
 
