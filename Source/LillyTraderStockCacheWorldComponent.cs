@@ -433,7 +433,7 @@ namespace Lilly.TraderTradeControl
                 return;
 
             // Migrate worlds saved by versions that scheduled the first visit one
-            // full interval after activation. The new first visit is due immediately, without a legacy delay.
+            // full interval after activation. The new first visit is due immediately, without the legacy 15-day delay.
             if (!automaticVisitScheduleInitialized || nextAutomaticVisitTick < 0)
             {
                 nextAutomaticVisitTick = currentTick;
