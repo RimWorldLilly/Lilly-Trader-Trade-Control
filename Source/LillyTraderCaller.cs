@@ -58,20 +58,20 @@ namespace Lilly.TraderTradeControl
         private static bool TryCall(Map map, bool queueIfStockIsPreparing, bool logActivity)
         {
             if (map == null || !map.IsPlayerHome)
-                return Fail("내 상인을 호출하려면 플레이어 정착지 맵이 필요합니다."), logActivity);
+                return Fail("내 상인을 호출하려면 플레이어 정착지 맵이 필요합니다.", logActivity);
 
             bool hasUsableCommsConsole = map.listerBuildings.allBuildingsColonist
                 .OfType<Building_CommsConsole>()
                 .Any(console => console.CanUseCommsNow);
             if (!hasUsableCommsConsole)
-                return Fail("내 상인을 호출하려면 작동 중인 통신 단말기가 필요합니다."), logActivity);
+                return Fail("내 상인을 호출하려면 작동 중인 통신 단말기가 필요합니다.", logActivity);
 
             if (!Building_OrbitalTradeBeacon.AllPowered(map).Any())
-                return Fail("내 상인과 거래하려면 작동 중인 궤도 무역 비콘이 필요합니다."), logActivity);
+                return Fail("내 상인과 거래하려면 작동 중인 궤도 무역 비콘이 필요합니다.", logActivity);
 
             TraderKindDef traderKind = DefDatabase<TraderKindDef>.GetNamedSilentFail(TraderKindDefName);
             if (traderKind == null)
-                return Fail("모드 전용 상인 정의를 찾을 수 없습니다: " + TraderKindDefName), logActivity);
+                return Fail("모드 전용 상인 정의를 찾을 수 없습니다: " + TraderKindDefName, logActivity);
 
             TraderTradeControlSettings settings = TraderTradeControlMod.CurrentSettings;
             settings?.NormalizeNumericSettings();
@@ -80,17 +80,17 @@ namespace Lilly.TraderTradeControl
                 .OfType<StockGenerator_LillySilver>()
                 .FirstOrDefault(generator => generator.HandlesThingDef(ThingDefOf.Silver));
             if (silverGenerator == null)
-                return Fail("Lilly 상인 정의에 전용 은화 StockGenerator가 없습니다."), logActivity);
+                return Fail("Lilly 상인 정의에 전용 은화 StockGenerator가 없습니다.", logActivity);
 
             LillyTraderStockCacheWorldComponent stockCache =
                 Find.World?.GetComponent<LillyTraderStockCacheWorldComponent>();
             if (stockCache == null)
-                return Fail("전용 상인 재고 준비 시스템을 찾지 못했습니다."), logActivity);
+                return Fail("전용 상인 재고 준비 시스템을 찾지 못했습니다.", logActivity);
 
             if (!stockCache.IsReadyFor(map.Tile))
             {
                 if (!queueIfStockIsPreparing)
-                    return Fail("자동 호출 시점에 상품 재고 캐시가 준비되지 않았습니다. " + stockCache.StatusText), logActivity);
+                    return Fail("자동 호출 시점에 상품 재고 캐시가 준비되지 않았습니다. " + stockCache.StatusText, logActivity);
 
                 stockCache.QueueSummonWhenReady(map.Tile, logActivity);
                 string queuedMessage =
@@ -135,7 +135,7 @@ namespace Lilly.TraderTradeControl
                 if (!stockCache.TryTransferPreparedStock(newShip, map.Tile, out string stockCacheReport))
                 {
                     newShip.Depart();
-                    return Fail("준비된 상품 재고를 상인에게 전달하지 못했습니다. " + stockCache.StatusText), logActivity);
+                    return Fail("준비된 상품 재고를 상인에게 전달하지 못했습니다. " + stockCache.StatusText, logActivity);
                 }
 
                 List<Thing> generatedGoods = newShip.Goods.Where(thing => thing != null).ToList();
@@ -175,7 +175,7 @@ namespace Lilly.TraderTradeControl
                 if (generatedSellGoods.Count == 0)
                 {
                     newShip.Depart();
-                    return Fail("Lilly 상인에게 은화 외 판매 품목이 생성되지 않았습니다. Root 카테고리의 거래 가능 품목 수와 Player.log를 확인하세요."), logActivity);
+                    return Fail("Lilly 상인에게 은화 외 판매 품목이 생성되지 않았습니다. Root 카테고리의 거래 가능 품목 수와 Player.log를 확인하세요.", logActivity);
                 }
 
                 TaggedString letterText = "TraderArrival".Translate(
@@ -217,7 +217,7 @@ namespace Lilly.TraderTradeControl
 
                 MyLog.Error("Failed to call the mod-owned trader.");
                 MyLog.Error(exception);
-                return Fail("Lilly 상인 호출 중 오류가 발생했습니다. 로그를 확인하세요."), logActivity);
+                return Fail("Lilly 상인 호출 중 오류가 발생했습니다. 로그를 확인하세요.", logActivity);
             }
         }
 
