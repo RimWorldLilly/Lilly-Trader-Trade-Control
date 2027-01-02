@@ -21,7 +21,7 @@
 - 상인 종류별 관리 토글: 내 상인, 방문객 Pawn, Caravan, TradeShip(궤도), Settlement, 기타 ITrader.
 - 내 상인은 ModSettings의 `ownTraderName`(기본값 `Lilly`)과 `ITrader.TraderName`의 대소문자 무시 완전 일치로 분류한다. 이 모드 전용 `Lilly_OrbitalTrader` Def는 이름 설정과 별도로 TradeShip의 DefName으로도 Own 그룹임을 판별한다. Pawn은 Visitor로, Settlement는 TraderName/TraderKind 메타데이터 조회 전에 Settlement 그룹으로 먼저 분류한다. 나머지 상인은 이름 기반 Own 판별 후 런타임 유형을 확인한다.
 - 모드 전용 궤도 상인 호출은 `LillyTraderCaller`와 XML `Lilly_OrbitalTrader` TraderKindDef를 사용한다. 바닐라/다른 모드 TraderKindDef를 무작위로 선택하지 않는다. Mod Settings 버튼과 LudeonTK DebugAction은 같은 호출 메서드를 사용한다.
-- 자동 방문은 기본 OFF이며 고급 설정에서 방문 간격(기본 15일)과 유지 시간(기본 2일)을 변경한다. 다음 방문 틱은 WorldComponent에 저장하며, 기존 Lilly 전용 상인이 방문 중이거나 통신 단말기/비콘이 준비되지 않으면 방문을 보류한다. 유지 시간은 생성한 전용 TradeShip의 `ticksUntilDeparture`에만 적용하고 다른 TradeShip에는 적용하지 않는다.
+- 자동 방문은 기본 OFF이며, 활성화하면 첫 호출을 즉시 시도하고 이후 고급 설정의 방문 간격(기본 15일)을 적용한다. 유지 시간(기본 2일)은 생성한 전용 TradeShip의 `ticksUntilDeparture`에만 적용하고 다른 TradeShip에는 적용하지 않는다. 통신 단말기/비콘이 준비되지 않으면 방문 기한을 유지하고 조건이 충족될 때까지 다시 검사한다. 기존 Lilly 전용 상인이 방문 중이면 중복 호출하지 않고 다음 주기를 예약한다. 첫 방문 즉시 예약 상태와 호출 보류 사유/결과는 `logAutomaticTraderVisits` 설정으로 기록을 제어하며, 같은 보류 사유는 상태가 바뀔 때까지 반복 기록하지 않는다. 다음 방문 틱과 최초 일정 초기화 여부는 WorldComponent 세이브 데이터에 저장한다.
 - 모드 옵션 메인창은 상인 유형 / 거래 및 재고의 2열 패널로 구성하고, 진단 도구는 하단 별도 영역에 둔다.
 - 거래 품목 창은 단일 목록이며 ThingDef마다 상인 판매와 상인 구매를 두 열로 편집한다.
 - 판매/구매는 서로 다른 방향이다. 상인 판매는 trader stock 쪽을 제한하고, 상인 구매는 플레이어 쪽의 판매 가능 목록을 제한한다.

@@ -72,7 +72,7 @@ Trader-side aggregate counts are saturated at the maximum integer value when the
 - The visible trader name comes from the own-trader-name setting (default `Lilly`). Multiple dedicated ships can be summoned independently.
 - Stock-preparation failure reports include the plan size, skipped entries, generated counts, target/actual value, and the cheapest eligible candidates to distinguish an insufficient target from Thing-generation failures.
 - The target map must be a player-home map with a powered comms console and an active orbital trade beacon.
-- Automatic visits are opt-in in Advanced Numeric Settings (default OFF). The default interval is 15 in-game days and a new Lilly ship stays for 2 in-game days. The next visit tick is saved with the world, manual summoning remains available, and an existing Lilly ship prevents duplicate visits.
+- Automatic visits are opt-in in Advanced Numeric Settings (default OFF). Enabling them triggers the first visit attempt immediately; subsequent attempts use the configured interval (15 in-game days by default). A new Lilly ship stays for 2 in-game days by default. If the comms console or powered orbital trade beacon is unavailable, the visit remains due and retries when the requirements are met. The next visit tick is saved with the world, manual summoning remains available, and an existing Lilly ship prevents duplicate visits. The separate **Log automatic visit diagnostics** option records scheduling, attempt results, and changed blocking reasons in ButtonActions.log; repeated identical blocking reasons are not spammed, and the option can be turned off.
 
 ## Trader classification and Remove Other Traders
 
